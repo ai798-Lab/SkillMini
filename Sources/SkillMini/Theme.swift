@@ -480,6 +480,36 @@ struct HintLine: View {
     }
 }
 
+/// 浮层按 App 真实的深浅色来画（外框和字一起）。
+/// 浮层挂在深色液晶面板上时，SwiftUI 会让浮层继承面板强制的深色：浅色系统里冒出深色浮层，或底和字对不上、字看不清。
+/// 用法：把 `.popover(...)` 换成 `.tipPopover(...)`。按钮本身仍保持它所在位置的深浅色。
+extension View {
+    func tipPopover<P: View>(isPresented: Binding<Bool>, arrowEdge: Edge = .top, @ViewBuilder content: @escaping () -> P) -> some View {
+        modifier(TipPopover(isPresented: isPresented, arrowEdge: arrowEdge, tip: content))
+    }
+}
+private struct TipPopover<P: View>: ViewModifier {
+    @Binding var isPresented: Bool
+    let arrowEdge: Edge
+    let tip: () -> P
+    @Environment(\.colorScheme) private var here
+    @State private var dark = TipPopoverAppearance.isDark
+    func body(content: Content) -> some View {
+        content
+            .environment(\.colorScheme, here)
+            .popover(isPresented: $isPresented, arrowEdge: arrowEdge) {
+                // 字和底色在同一处取深浅色，不管浮层外框怎么画，对比度都够
+                tip().foregroundStyle(T.ink).background(T.panel)
+            }
+            .environment(\.colorScheme, dark ? .dark : .light)
+            // 设置里换外观、或者跟随系统时系统换了深浅色，浮层跟着换
+            .onReceive(NSApp.publisher(for: \.effectiveAppearance)) { _ in dark = TipPopoverAppearance.isDark }
+    }
+}
+enum TipPopoverAppearance {
+    static var isDark: Bool { NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua }
+}
+
 /// ⓘ：悬停一句话，点开看全文
 struct InfoTip: View {
     let text: String
@@ -492,7 +522,7 @@ struct InfoTip: View {
             .help(text)
             .accessibilityLabel(L("说明"))
             .accessibilityHint(text)
-            .popover(isPresented: $show) {
+            .tipPopover(isPresented: $show) {
                 Text(text).font(T.ui(13)).padding(16).frame(width: 280).fixedSize(horizontal: false, vertical: true)
             }
     }

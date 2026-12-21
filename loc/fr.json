@@ -100,7 +100,6 @@
  "本机运行 · 不上传\nai798 Lab · v%@": "Fonctionne en local · rien n’est envoyé\nai798 Lab · v%@",
  "%@，%@": "%@, %@",
  "重新扫描本机所有 Skill（⌘R）": "Réanalyser toutes les Skills de ce Mac (⌘R)",
- "安装": "Installer",
  "从 GitHub、文件夹或 zip 安装 Skill": "Installer des Skills depuis GitHub, un dossier ou un zip",
  "停用和移到回收站都可以撤销": "La désactivation et la mise à la corbeille peuvent être annulées",
  "撤销": "Annuler",
@@ -419,5 +418,12 @@
  "每天到 GitHub 看一次有没有新版本，以后可以在设置里改。": "Vérifie une fois par jour sur GitHub si une nouvelle version existe. Modifiable plus tard dans les Réglages.",
  "知道了，开始使用": "Compris, commencer",
  "好的": "OK",
- "关于 Skill Mini": "À propos de Skill Mini"
+ "关于 Skill Mini": "À propos de Skill Mini",
+ "设置": "Réglages",
+ "打开设置（⌘,）": "Ouvrir les Réglages (⌘,)",
+ "外观": "Apparence",
+ "跟随系统时随 macOS 的浅色、深色自动切换；选浅色或深色就一直保持。": "Suit automatiquement le mode clair ou sombre de macOS. Choisissez Clair ou Sombre pour le garder fixe.",
+ "跟随系统外观": "Suivre le système",
+ "浅色": "Clair",
+ "深色": "Sombre"
 }

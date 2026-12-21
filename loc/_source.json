@@ -196,7 +196,7 @@
  "全部 Skill": {
   "where": [
    "AllSkillsView.swift:117",
-   "App.swift:177"
+   "App.swift:184"
   ],
   "code": [
    "default: return L(\"全部 Skill\")",
@@ -794,14 +794,14 @@
  "重新扫描": {
   "where": [
    "App.swift:24",
-   "App.swift:288"
+   "App.swift:325"
   ],
   "code": [
    "Button(L(\"重新扫描\")) { store.refresh(animated: true) }.keyboardShortcut(\"r\")",
-   "else { HStack(spacing: 8) { Image(systemName: \"arrow.clockwise\").font(.system(size: 11, weight: .semibold)); Text(L(\"重新扫描\")); KeyHint(\"⌘R\") } }"
+   "Text(L(\"重新扫描\")).lineLimit(1)"
   ],
-  "kind": "label",
-  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
+  "kind": "button",
+  "note": "按钮：动词开头，英文尽量 ≤ 24 字符"
  },
  "撤销上一步": {
   "where": [
@@ -826,7 +826,7 @@
  "语言": {
   "where": [
    "App.swift:29",
-   "SettingsView.swift:61"
+   "SettingsView.swift:76"
   ],
   "code": [
    "Menu(L(\"语言\")) {",
@@ -838,7 +838,7 @@
  "跟随系统": {
   "where": [
    "App.swift:30",
-   "SettingsView.swift:63"
+   "SettingsView.swift:78"
   ],
   "code": [
    "Button((Loc.choice == nil ? \"✓ \" : \"\") + L(\"跟随系统\")) { store.setLanguage(nil) }",
@@ -849,8 +849,8 @@
  },
  "取消": {
   "where": [
-   "App.swift:121",
-   "App.swift:130",
+   "App.swift:128",
+   "App.swift:137",
    "HealthView.swift:884",
    "HealthView.swift:899",
    "TrashAndInstall.swift:36",
@@ -866,7 +866,7 @@
  },
  "停用整个插件": {
   "where": [
-   "App.swift:122"
+   "App.swift:129"
   ],
   "code": [
    "Button(store.pendingPlugin?.isActive == true ? L(\"停用整个插件\") : L(\"启用整个插件\")) { store.confirmPluginToggle() }"
@@ -876,7 +876,7 @@
  },
  "启用整个插件": {
   "where": [
-   "App.swift:122"
+   "App.swift:129"
   ],
   "code": [
    "Button(store.pendingPlugin?.isActive == true ? L(\"停用整个插件\") : L(\"启用整个插件\")) { store.confirmPluginToggle() }"
@@ -886,7 +886,7 @@
  },
  "插件里的 Skill 不能单独开关。停用后，这个插件里的 %@ 个 Skill 会一起停用，随时可以改回来。": {
   "where": [
-   "App.swift:125"
+   "App.swift:132"
   ],
   "code": [
    "Text(s.isActive ? L(\"插件里的 Skill 不能单独开关。停用后，这个插件里的 %@ 个 Skill 会一起停用，随时可以改回来。\", store.pluginSiblings(s))"
@@ -896,7 +896,7 @@
  },
  "插件里的 Skill 不能单独开关。启用后，这个插件里的 %@ 个 Skill 会一起启用，随时可以改回来。": {
   "where": [
-   "App.swift:126"
+   "App.swift:133"
   ],
   "code": [
    ": L(\"插件里的 Skill 不能单独开关。启用后，这个插件里的 %@ 个 Skill 会一起启用，随时可以改回来。\", store.pluginSiblings(s)))"
@@ -906,7 +906,7 @@
  },
  "移到回收站": {
   "where": [
-   "App.swift:131",
+   "App.swift:138",
    "HealthView.swift:900",
    "HealthCheck.swift:25"
   ],
@@ -919,7 +919,7 @@
  },
  "只删这个快捷方式，原文件不动。放进回收站，30 天内可以恢复。": {
   "where": [
-   "App.swift:134"
+   "App.swift:141"
   ],
   "code": [
    "? L(\"只删这个快捷方式，原文件不动。放进回收站，30 天内可以恢复。\")"
@@ -929,7 +929,7 @@
  },
  "放进 Skill Mini 的回收站，30 天内可以恢复。如果是快捷方式，只删快捷方式本身，原文件不动。": {
   "where": [
-   "App.swift:135"
+   "App.swift:142"
   ],
   "code": [
    ": L(\"放进 Skill Mini 的回收站，30 天内可以恢复。如果是快捷方式，只删快捷方式本身，原文件不动。\"))"
@@ -939,7 +939,7 @@
  },
  "停用插件「%@」？": {
   "where": [
-   "App.swift:147"
+   "App.swift:154"
   ],
   "code": [
    "return s.isActive ? L(\"停用插件「%@」？\", name) : L(\"启用插件「%@」？\", name)"
@@ -949,7 +949,7 @@
  },
  "启用插件「%@」？": {
   "where": [
-   "App.swift:147"
+   "App.swift:154"
   ],
   "code": [
    "return s.isActive ? L(\"停用插件「%@」？\", name) : L(\"启用插件「%@」？\", name)"
@@ -959,7 +959,7 @@
  },
  "把「%@」移到回收站？": {
   "where": [
-   "App.swift:151"
+   "App.swift:158"
   ],
   "code": [
    "return d.count == 1 ? L(\"把「%@」移到回收站？\", d[0].name) : L(\"把 %@ 个 Skill 移到回收站？\", d.count)"
@@ -969,7 +969,7 @@
  },
  "把 %@ 个 Skill 移到回收站？": {
   "where": [
-   "App.swift:151"
+   "App.swift:158"
   ],
   "code": [
    "return d.count == 1 ? L(\"把「%@」移到回收站？\", d[0].name) : L(\"把 %@ 个 Skill 移到回收站？\", d.count)"
@@ -979,7 +979,7 @@
  },
  "体检": {
   "where": [
-   "App.swift:176",
+   "App.swift:183",
    "HealthView.swift:71"
   ],
   "code": [
@@ -991,7 +991,7 @@
  },
  "回收站": {
   "where": [
-   "App.swift:178",
+   "App.swift:185",
    "TrashAndInstall.swift:12"
   ],
   "code": [
@@ -1003,7 +1003,7 @@
  },
  "工具": {
   "where": [
-   "App.swift:179"
+   "App.swift:186"
   ],
   "code": [
    "MonoLabel(L(\"工具\"), tracking: 1.6).padding(.init(top: 16, leading: 12, bottom: 8, trailing: 12))"
@@ -1013,7 +1013,7 @@
  },
  "本机运行 · 不上传\nai798 Lab · v%@": {
   "where": [
-   "App.swift:187"
+   "App.swift:195"
   ],
   "code": [
    "Text(L(\"本机运行 · 不上传\\nai798 Lab · v%@\", AppVersion.short))"
@@ -1021,9 +1021,29 @@
   "kind": "text",
   "note": "正文：可以换行，长度适中"
  },
+ "设置": {
+  "where": [
+   "App.swift:220"
+  ],
+  "code": [
+   "Text(L(\"设置\")).font(T.ui(13, .medium)).lineLimit(1)"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "打开设置（⌘,）": {
+  "where": [
+   "App.swift:232"
+  ],
+  "code": [
+   ".help(L(\"打开设置（⌘,）\"))"
+  ],
+  "kind": "tooltip",
+  "note": "悬停说明：长度不限，口语化讲清楚"
+ },
  "%@，%@": {
   "where": [
-   "App.swift:237",
+   "App.swift:272",
    "HealthView.swift:591"
   ],
   "code": [
@@ -1035,7 +1055,7 @@
  },
  "重新扫描本机所有 Skill（⌘R）": {
   "where": [
-   "App.swift:291"
+   "App.swift:330"
   ],
   "code": [
    ".help(L(\"重新扫描本机所有 Skill（⌘R）\"))"
@@ -1043,19 +1063,21 @@
   "kind": "tooltip",
   "note": "悬停说明：长度不限，口语化讲清楚"
  },
- "安装": {
+ "安装 Skill": {
   "where": [
-   "App.swift:294"
+   "App.swift:333",
+   "TrashAndInstall.swift:140"
   ],
   "code": [
-   "HStack(spacing: 8) { Image(systemName: \"plus\").font(.system(size: 11, weight: .bold)); Text(L(\"安装\")) }"
+   "HStack(spacing: 8) { Image(systemName: \"plus\").font(.system(size: 11, weight: .bold)); Text(L(\"安装 Skill\")).lineLimit(1) }",
+   "Text(L(\"安装 Skill\")).font(T.ui(17, .bold)).foregroundStyle(T.ink)"
   ],
   "kind": "text",
   "note": "正文：可以换行，长度适中"
  },
  "从 GitHub、文件夹或 zip 安装 Skill": {
   "where": [
-   "App.swift:297"
+   "App.swift:336"
   ],
   "code": [
    ".help(L(\"从 GitHub、文件夹或 zip 安装 Skill\"))"
@@ -1065,7 +1087,7 @@
  },
  "停用和移到回收站都可以撤销": {
   "where": [
-   "App.swift:313"
+   "App.swift:352"
   ],
   "code": [
    "Text(msg ?? L(\"停用和移到回收站都可以撤销\"))"
@@ -1075,7 +1097,7 @@
  },
  "撤销": {
   "where": [
-   "App.swift:318"
+   "App.swift:357"
   ],
   "code": [
    "Button { store.undoLast() } label: { HStack(spacing: 4) { Text(L(\"撤销\")); KeyHint(\"⌘Z\") } }.key(height: 24)"
@@ -1085,8 +1107,8 @@
  },
  "关闭": {
   "where": [
-   "App.swift:323",
-   "App.swift:323"
+   "App.swift:362",
+   "App.swift:362"
   ],
   "code": [
    ".key(height: 24, square: true).help(L(\"关闭\")).accessibilityLabel(L(\"关闭\"))",
@@ -2418,7 +2440,7 @@
  },
  "换语言后界面马上切换；系统菜单要重新打开 App 才会跟着换。": {
   "where": [
-   "SettingsView.swift:61"
+   "SettingsView.swift:76"
   ],
   "code": [
    "SettingRow(title: L(\"语言\"), note: L(\"换语言后界面马上切换；系统菜单要重新打开 App 才会跟着换。\")) {"
@@ -2426,12 +2448,62 @@
   "kind": "label",
   "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
  },
+ "外观": {
+  "where": [
+   "SettingsView.swift:86"
+  ],
+  "code": [
+   "SettingRow(title: L(\"外观\"), note: L(\"跟随系统时随 macOS 的浅色、深色自动切换；选浅色或深色就一直保持。\")) {"
+  ],
+  "kind": "label",
+  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
+ },
+ "跟随系统时随 macOS 的浅色、深色自动切换；选浅色或深色就一直保持。": {
+  "where": [
+   "SettingsView.swift:86"
+  ],
+  "code": [
+   "SettingRow(title: L(\"外观\"), note: L(\"跟随系统时随 macOS 的浅色、深色自动切换；选浅色或深色就一直保持。\")) {"
+  ],
+  "kind": "label",
+  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
+ },
+ "跟随系统外观": {
+  "where": [
+   "SettingsView.swift:88"
+  ],
+  "code": [
+   "Text(L(\"跟随系统外观\")).tag(Appearance.system.rawValue)"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "浅色": {
+  "where": [
+   "SettingsView.swift:90"
+  ],
+  "code": [
+   "Text(L(\"浅色\")).tag(Appearance.light.rawValue)"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "深色": {
+  "where": [
+   "SettingsView.swift:91"
+  ],
+  "code": [
+   "Text(L(\"深色\")).tag(Appearance.dark.rawValue)"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
  "自动检查更新": {
   "where": [
-   "SettingsView.swift:71",
-   "SettingsView.swift:74",
-   "SettingsView.swift:187",
-   "SettingsView.swift:189"
+   "SettingsView.swift:98",
+   "SettingsView.swift:101",
+   "SettingsView.swift:215",
+   "SettingsView.swift:217"
   ],
   "code": [
    "SettingRow(title: L(\"自动检查更新\"), note: L(\"每天到 GitHub 看一次有没有新版本，有就提醒你，装不装由你决定。只发送版本号，不带任何个人数据。\")) {",
@@ -2442,7 +2514,7 @@
  },
  "每天到 GitHub 看一次有没有新版本，有就提醒你，装不装由你决定。只发送版本号，不带任何个人数据。": {
   "where": [
-   "SettingsView.swift:71"
+   "SettingsView.swift:98"
   ],
   "code": [
    "SettingRow(title: L(\"自动检查更新\"), note: L(\"每天到 GitHub 看一次有没有新版本，有就提醒你，装不装由你决定。只发送版本号，不带任何个人数据。\")) {"
@@ -2452,7 +2524,7 @@
  },
  "当前版本 %@": {
   "where": [
-   "SettingsView.swift:77"
+   "SettingsView.swift:104"
   ],
   "code": [
    "SettingRow(title: L(\"当前版本 %@\", AppVersion.short),"
@@ -2462,7 +2534,7 @@
  },
  "这是自己从源码构建的版本，不会自动更新。点「检查更新」会打开下载页。": {
   "where": [
-   "SettingsView.swift:78"
+   "SettingsView.swift:105"
   ],
   "code": [
    "note: updater.configured ? nil : L(\"这是自己从源码构建的版本，不会自动更新。点「检查更新」会打开下载页。\")) {"
@@ -2472,8 +2544,8 @@
  },
  "检查更新…": {
   "where": [
-   "SettingsView.swift:79",
-   "SettingsView.swift:236"
+   "SettingsView.swift:106",
+   "SettingsView.swift:264"
   ],
   "code": [
    "Button(L(\"检查更新…\")) { updater.checkNow() }.key()",
@@ -2484,7 +2556,7 @@
  },
  "隐私": {
   "where": [
-   "SettingsView.swift:84"
+   "SettingsView.swift:111"
   ],
   "code": [
    "SettingRow(title: L(\"隐私\"), note: L(\"只在本机运行，不上传你的 Skill 和对话记录。\")) {"
@@ -2494,7 +2566,7 @@
  },
  "只在本机运行，不上传你的 Skill 和对话记录。": {
   "where": [
-   "SettingsView.swift:84"
+   "SettingsView.swift:111"
   ],
   "code": [
    "SettingRow(title: L(\"隐私\"), note: L(\"只在本机运行，不上传你的 Skill 和对话记录。\")) {"
@@ -2504,7 +2576,7 @@
  },
  "查看隐私说明": {
   "where": [
-   "SettingsView.swift:85"
+   "SettingsView.swift:112"
   ],
   "code": [
    "Button(L(\"查看隐私说明\")) { showPrivacy = true }.key()"
@@ -2514,7 +2586,7 @@
  },
  "版本 %@（%@）": {
   "where": [
-   "SettingsView.swift:104"
+   "SettingsView.swift:132"
   ],
   "code": [
    "Text(L(\"版本 %@（%@）\", AppVersion.short, AppVersion.build)).font(T.mono(11, .medium)).foregroundStyle(T.ink3)"
@@ -2524,7 +2596,7 @@
  },
  "管理和体检 Claude Code、Codex 的 Skill。免费、开源，数据只在本机。": {
   "where": [
-   "SettingsView.swift:105"
+   "SettingsView.swift:133"
   ],
   "code": [
    "Text(L(\"管理和体检 Claude Code、Codex 的 Skill。免费、开源，数据只在本机。\"))"
@@ -2534,7 +2606,7 @@
  },
  "官网": {
   "where": [
-   "SettingsView.swift:111"
+   "SettingsView.swift:139"
   ],
   "code": [
    "link(L(\"官网\"), \"ai798lab.com/tools/skillmini\", Links.site, \"globe\")"
@@ -2544,7 +2616,7 @@
  },
  "更新日志": {
   "where": [
-   "SettingsView.swift:115"
+   "SettingsView.swift:143"
   ],
   "code": [
    "link(L(\"更新日志\"), \"CHANGELOG.md\", Links.changelog, \"list.bullet.rectangle\")"
@@ -2554,7 +2626,7 @@
  },
  "反馈问题或建议": {
   "where": [
-   "SettingsView.swift:117"
+   "SettingsView.swift:145"
   ],
   "code": [
    "link(L(\"反馈问题或建议\"), \"GitHub Issues\", Links.issues, \"bubble.left\")"
@@ -2564,7 +2636,7 @@
  },
  "以 MIT 许可证开源": {
   "where": [
-   "SettingsView.swift:120"
+   "SettingsView.swift:148"
   ],
   "code": [
    "Text(L(\"以 MIT 许可证开源\")).foregroundStyle(T.ink3)"
@@ -2574,7 +2646,7 @@
  },
  "查看许可证": {
   "where": [
-   "SettingsView.swift:121"
+   "SettingsView.swift:149"
   ],
   "code": [
    "Button(L(\"查看许可证\")) { NSWorkspace.shared.open(Links.license) }.buttonStyle(.link)"
@@ -2584,7 +2656,7 @@
  },
  "开始之前，先说清楚 Skill Mini 会做什么": {
   "where": [
-   "SettingsView.swift:164"
+   "SettingsView.swift:192"
   ],
   "code": [
    "Text(firstRun ? L(\"开始之前，先说清楚 Skill Mini 会做什么\") : L(\"隐私说明\"))"
@@ -2594,7 +2666,7 @@
  },
  "隐私说明": {
   "where": [
-   "SettingsView.swift:164"
+   "SettingsView.swift:192"
   ],
   "code": [
    "Text(firstRun ? L(\"开始之前，先说清楚 Skill Mini 会做什么\") : L(\"隐私说明\"))"
@@ -2604,7 +2676,7 @@
  },
  "它只在你的电脑上运行，没有账号，也没有任何统计。": {
   "where": [
-   "SettingsView.swift:166"
+   "SettingsView.swift:194"
   ],
   "code": [
    "Text(L(\"它只在你的电脑上运行，没有账号，也没有任何统计。\"))"
@@ -2614,7 +2686,7 @@
  },
  "会读这些位置": {
   "where": [
-   "SettingsView.swift:172"
+   "SettingsView.swift:200"
   ],
   "code": [
    "point(1, L(\"会读这些位置\"),"
@@ -2624,7 +2696,7 @@
  },
  "~/.claude、~/.codex、~/.agents 里的 Skill 和开关设置，插件和项目里的 Skill 文件夹，以及本机的对话记录。对话记录只用来数每个 Skill 被调用了几次，不保存对话内容。": {
   "where": [
-   "SettingsView.swift:173"
+   "SettingsView.swift:201"
   ],
   "code": [
    "L(\"~/.claude、~/.codex、~/.agents 里的 Skill 和开关设置，插件和项目里的 Skill 文件夹，以及本机的对话记录。对话记录只用来数每个 Skill 被调用了几次，不保存对话内容。\"))"
@@ -2634,7 +2706,7 @@
  },
  "数据不上传": {
   "where": [
-   "SettingsView.swift:174"
+   "SettingsView.swift:202"
   ],
   "code": [
    "point(2, L(\"数据不上传\"),"
@@ -2644,7 +2716,7 @@
  },
  "你的 Skill 和对话记录不会离开这台电脑。只有两种情况会联网：从 GitHub 安装 Skill，和检查更新。": {
   "where": [
-   "SettingsView.swift:175"
+   "SettingsView.swift:203"
   ],
   "code": [
    "L(\"你的 Skill 和对话记录不会离开这台电脑。只有两种情况会联网：从 GitHub 安装 Skill，和检查更新。\"))"
@@ -2654,7 +2726,7 @@
  },
  "删除先进回收站": {
   "where": [
-   "SettingsView.swift:176"
+   "SettingsView.swift:204"
   ],
   "code": [
    "point(3, L(\"删除先进回收站\"),"
@@ -2664,7 +2736,7 @@
  },
  "移走的 Skill 先放进 Skill Mini 自己的回收站，30 天内都能恢复。": {
   "where": [
-   "SettingsView.swift:177"
+   "SettingsView.swift:205"
   ],
   "code": [
    "L(\"移走的 Skill 先放进 Skill Mini 自己的回收站，30 天内都能恢复。\"))"
@@ -2674,7 +2746,7 @@
  },
  "操作可以撤销": {
   "where": [
-   "SettingsView.swift:178"
+   "SettingsView.swift:206"
   ],
   "code": [
    "point(4, L(\"操作可以撤销\"),"
@@ -2684,7 +2756,7 @@
  },
  "停用、启用、移走都能按 ⌘Z 撤销。改设置文件之前会先备份一份。": {
   "where": [
-   "SettingsView.swift:179"
+   "SettingsView.swift:207"
   ],
   "code": [
    "L(\"停用、启用、移走都能按 ⌘Z 撤销。改设置文件之前会先备份一份。\"))"
@@ -2694,7 +2766,7 @@
  },
  "每天到 GitHub 看一次有没有新版本，以后可以在设置里改。": {
   "where": [
-   "SettingsView.swift:190"
+   "SettingsView.swift:218"
   ],
   "code": [
    "Text(L(\"每天到 GitHub 看一次有没有新版本，以后可以在设置里改。\"))"
@@ -2704,7 +2776,7 @@
  },
  "知道了，开始使用": {
   "where": [
-   "SettingsView.swift:199"
+   "SettingsView.swift:227"
   ],
   "code": [
    "Button(firstRun ? L(\"知道了，开始使用\") : L(\"好的\")) {"
@@ -2714,7 +2786,7 @@
  },
  "好的": {
   "where": [
-   "SettingsView.swift:199"
+   "SettingsView.swift:227"
   ],
   "code": [
    "Button(firstRun ? L(\"知道了，开始使用\") : L(\"好的\")) {"
@@ -2724,7 +2796,7 @@
  },
  "关于 Skill Mini": {
   "where": [
-   "SettingsView.swift:231"
+   "SettingsView.swift:259"
   ],
   "code": [
    "Button(L(\"关于 Skill Mini\")) {"
@@ -2747,7 +2819,7 @@
  },
  "说明": {
   "where": [
-   "Theme.swift:493"
+   "Theme.swift:523"
   ],
   "code": [
    ".accessibilityLabel(L(\"说明\"))"
@@ -2933,16 +3005,6 @@
   ],
   "code": [
    "Button { purging = t } label: { HStack(spacing: 8) { LED(color: T.red); Text(L(\"彻底删除…\")) } }.key()"
-  ],
-  "kind": "text",
-  "note": "正文：可以换行，长度适中"
- },
- "安装 Skill": {
-  "where": [
-   "TrashAndInstall.swift:140"
-  ],
-  "code": [
-   "Text(L(\"安装 Skill\")).font(T.ui(17, .bold)).foregroundStyle(T.ink)"
   ],
   "kind": "text",
   "note": "正文：可以换行，长度适中"

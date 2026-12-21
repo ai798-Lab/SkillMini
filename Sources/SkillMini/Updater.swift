@@ -40,8 +40,26 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
         controller.checkForUpdates(nil)
     }
 
+    /// 窗口上挂着弹窗（隐私说明、安装面板、确认框）时 macOS 不让 App 退出，「安装并重启」会卡住。
+    /// 所以重启前先通知界面把弹窗都收起来，等收完再让 Sparkle 继续。
+    nonisolated func updater(_ updater: SPUUpdater, shouldPostponeRelaunchForUpdate item: SUAppcastItem,
+                             untilInvokingBlock installHandler: @escaping () -> Void) -> Bool {
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .skillMiniCloseSheets, object: nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                for w in NSApp.windows { while let sheet = w.attachedSheet { w.endSheet(sheet) } }
+                installHandler()
+            }
+        }
+        return true
+    }
+
     /// 首次启动已经在隐私说明里讲过会检查更新，Sparkle 不再另外弹窗问
     nonisolated func updaterShouldPromptForPermissionToCheck(forUpdates updater: SPUUpdater) -> Bool { false }
+}
+
+extension Notification.Name {
+    static let skillMiniCloseSheets = Notification.Name("SkillMiniCloseSheets")
 }
 
 enum Links {

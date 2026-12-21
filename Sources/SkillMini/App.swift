@@ -42,16 +42,19 @@ struct SkillMiniApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // 在窗口画出来之前就定好外观，免得先闪一下系统色
+        // 外观按设置里选的来；验收用 SKILLMINI_APPEARANCE=dark / light 临时覆盖（不改存下的设置）
+        switch ProcessInfo.processInfo.environment["SKILLMINI_APPEARANCE"] {
+        case "dark": Appearance.dark.apply()
+        case "light": Appearance.light.apply()
+        default: Appearance.stored.apply()
+        }
+    }
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         _ = Updater.shared   // 启动 Sparkle（打开了自动检查就按计划在后台查）
-        // 验收用：SKILLMINI_APPEARANCE=dark / light 强制深浅色
-        switch ProcessInfo.processInfo.environment["SKILLMINI_APPEARANCE"] {
-        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
-        case "light": NSApp.appearance = NSAppearance(named: .aqua)
-        default: break
-        }
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
@@ -117,6 +120,10 @@ struct RootView: View {
         .background(WindowSetup())
         .sheet(isPresented: $store.showInstall) { InstallSheet().environmentObject(store) }
         .background(Color.clear.sheet(isPresented: $showPrivacy) { PrivacyView(firstRun: true) { showPrivacy = false } })
+        // 自动更新要重启安装时，先收起所有弹窗（不然系统不让退出）
+        .onReceive(NotificationCenter.default.publisher(for: .skillMiniCloseSheets)) { _ in
+            showPrivacy = false; store.showInstall = false; store.pendingDelete = []; store.pendingPlugin = nil
+        }
         .alert(pluginTitle, isPresented: Binding(get: { store.pendingPlugin != nil }, set: { if !$0 { store.pendingPlugin = nil } })) {
             Button(L("取消"), role: .cancel) { store.pendingPlugin = nil }
             Button(store.pendingPlugin?.isActive == true ? L("停用整个插件") : L("启用整个插件")) { store.confirmPluginToggle() }
@@ -182,6 +189,7 @@ struct Sidebar: View {
             SideItem(icon: "cx", title: "Codex", count: store.skills.filter { $0.tool == .codex }.count,
                      on: sel == "cx", ns: ns) { store.go(.all, filter: .codex) }
             Spacer(minLength: 0)
+            SettingsSideButton().padding(.bottom, 8)
             VStack(alignment: .leading, spacing: 12) {
                 Grille()
                 Text(L("本机运行 · 不上传\nai798 Lab · v%@", AppVersion.short))
@@ -195,6 +203,33 @@ struct Sidebar: View {
         .frame(width: Dim.sidebar)
         .background(LinearGradient(colors: [T.chassis, T.chassis2], startPoint: .top, endPoint: .bottom))
         .overlay(alignment: .trailing) { T.line.frame(width: 1) }
+    }
+}
+
+/// 侧栏底部的设置入口：不用记 ⌘, 也能找到设置
+struct SettingsSideButton: View {
+    @Environment(\.openSettings) private var openSettings
+    @State private var hover = false
+    var body: some View {
+        Button {
+            UserDefaults.standard.set(SettingsTab.general.rawValue, forKey: "SkillMiniSettingsTab")
+            openSettings()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "gearshape").font(.system(size: 14, weight: .medium)).frame(width: 25)
+                Text(L("设置")).font(T.ui(13, .medium)).lineLimit(1)
+                Spacer(minLength: 4)
+                KeyHint("⌘,")
+            }
+            .foregroundStyle(T.ink2)
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color(l: 0x000000, d: 0xFFFFFF, la: 0.04, da: 0.04)).opacity(hover ? 1 : 0))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help(L("打开设置（⌘,）"))
     }
 }
 
@@ -284,14 +319,18 @@ struct GlobalKeys: View {
     var compact = false
     var body: some View {
         Button { store.refresh(animated: true) } label: {
-            if compact { Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold)) }
-            else { HStack(spacing: 8) { Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .semibold)); Text(L("重新扫描")); KeyHint("⌘R") } }
+            // 窄的时候也带文字：只留一个刷新图标，看不出是「重新扫描」
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .semibold))
+                Text(L("重新扫描")).lineLimit(1)
+                if !compact { KeyHint("⌘R") }
+            }
         }
-        .key(square: compact)
+        .key()
         .help(L("重新扫描本机所有 Skill（⌘R）"))
         .disabled(store.scanning)
         Button { store.showInstall = true } label: {
-            HStack(spacing: 8) { Image(systemName: "plus").font(.system(size: 11, weight: .bold)); Text(L("安装")) }
+            HStack(spacing: 8) { Image(systemName: "plus").font(.system(size: 11, weight: .bold)); Text(L("安装 Skill")).lineLimit(1) }
         }
         .key(.orange)
         .help(L("从 GitHub、文件夹或 zip 安装 Skill"))

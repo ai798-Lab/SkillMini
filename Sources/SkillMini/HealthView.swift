@@ -401,7 +401,7 @@ struct HeroPanel: View {
                 }
                 .buttonStyle(.plain)
                 .help(g.3)
-                .popover(isPresented: Binding(get: { detail == gi }, set: { if !$0 { detail = nil } }), arrowEdge: .bottom) {
+                .tipPopover(isPresented: Binding(get: { detail == gi }, set: { if !$0 { detail = nil } }), arrowEdge: .bottom) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(L("%@：扣 %@ 分（满 %@）", g.0, g.1, g.2)).font(T.ui(13, .semibold))
                         Text(g.3).font(T.ui(13)).fixedSize(horizontal: false, vertical: true)

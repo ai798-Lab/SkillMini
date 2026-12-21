@@ -95,7 +95,6 @@
  "本机运行 · 不上传\nai798 Lab · v%@": "Berjalan lokal · tanpa unggah\nai798 Lab · v%@",
  "%@，%@": "%@, %@",
  "重新扫描本机所有 Skill（⌘R）": "Pindai ulang semua Skill di Mac ini (⌘R)",
- "安装": "Instal",
  "从 GitHub、文件夹或 zip 安装 Skill": "Instal Skill dari GitHub, folder, atau zip",
  "停用和移到回收站都可以撤销": "Menonaktifkan dan memindahkan ke Tong Sampah bisa diurungkan",
  "撤销": "Urungkan",
@@ -379,5 +378,12 @@
  "每天到 GitHub 看一次有没有新版本，以后可以在设置里改。": "Sekali sehari memeriksa GitHub apakah ada versi baru; bisa diubah nanti di Pengaturan.",
  "知道了，开始使用": "Mengerti, mulai pakai",
  "好的": "Oke",
- "关于 Skill Mini": "Tentang Skill Mini"
+ "关于 Skill Mini": "Tentang Skill Mini",
+ "设置": "Pengaturan",
+ "打开设置（⌘,）": "Buka Pengaturan (⌘,)",
+ "外观": "Tampilan",
+ "跟随系统时随 macOS 的浅色、深色自动切换；选浅色或深色就一直保持。": "Mengikuti mode terang atau gelap macOS secara otomatis. Pilih Terang atau Gelap agar tetap.",
+ "跟随系统外观": "Ikuti sistem",
+ "浅色": "Terang",
+ "深色": "Gelap"
 }

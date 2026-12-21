@@ -3,6 +3,28 @@
 All notable changes to Skill Mini are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 Skill Mini 每个版本的主要变化都记在这里，版本号遵循语义化版本。
 
+## [Unreleased] / 未发布
+
+## [0.2.1] - 2026-12-21
+
+### Added / 新增
+- A Settings button at the bottom of the sidebar, so you don't need the menu or ⌘, to find settings.
+  侧栏底部加了「设置」入口，不用靠菜单或 ⌘, 也能打开设置。
+- Appearance setting in Settings › General: Use System Appearance (default), Light or Dark. Remembered across launches and applied to every window right away.
+  设置 › 通用里加了「外观」：跟随系统外观（默认）、浅色、深色。重启后保持，切换后所有窗口马上生效。
+
+### Changed / 改进
+- "Rescan" always shows its label, not just an icon; "Install" now reads "Install Skill".
+  「重新扫描」窄窗口下也带文字，不再只有一个图标；「安装」改成「安装 Skill」，说清装的是什么。
+- Updates are now signed with a key used only by Skill Mini (previously shared with another app). 0.2.0 users update as usual; this release is still signed with the old key so they can install it.
+  更新改用 Skill Mini 专用的签名密钥（之前和另一个 App 共用）。0.2.0 的用户照常更新：这一版仍用旧钥签名，保证能装上。
+
+### Fixed / 修复
+- Score deduction tips and ⓘ popovers were hard to read (white text on a light popover). They now follow the app's light/dark appearance with enough contrast.
+  体检分数的扣分说明和 ⓘ 浮层字看不清（浅色浮层上压白字），现在跟随 App 深浅色，字和底对比清楚。
+- "Install and Relaunch" no longer stalls when a sheet (privacy note, install panel, confirmation) is open; open sheets are closed first.
+  弹窗（隐私说明、安装面板、确认框）开着时点「安装并重启」不再卡住，会先收起弹窗再重启。
+
 ## [0.2.0] - 2026-12-21
 
 ### Added / 新增
@@ -29,5 +51,7 @@ Skill Mini 每个版本的主要变化都记在这里，版本号遵循语义化
 First public release: a free Mac app to manage and health-check your Claude Code and Codex skills. Local-first, no account, no telemetry. Interface in 16 languages.
 首个公开版本：免费的 Mac 小工具，管理和体检你的 Claude Code、Codex skill。数据只在本机，不用登录，没有统计。界面支持 16 种语言。
 
+[Unreleased]: https://github.com/ai798-Lab/SkillMini/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/ai798-Lab/SkillMini/releases/tag/v0.2.1
 [0.2.0]: https://github.com/ai798-Lab/SkillMini/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ai798-Lab/SkillMini/releases/tag/v0.1.0

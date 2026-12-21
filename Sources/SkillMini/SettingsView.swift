@@ -50,10 +50,25 @@ private struct Group_<Content: View>: View {
     }
 }
 
+/// 外观：跟随系统 / 浅色 / 深色。存在 UserDefaults，重启后保持；改了马上作用到所有窗口。
+enum Appearance: String {
+    case system, light, dark
+    static let key = "SkillMiniAppearance"
+    static var stored: Appearance { Appearance(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .system }
+    func apply() {
+        switch self {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 private struct GeneralPane: View {
     @EnvironmentObject var store: AppStore
     @ObservedObject private var updater = Updater.shared
     @State private var showPrivacy = false
+    @AppStorage(Appearance.key) private var appearance = Appearance.system.rawValue
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -65,6 +80,18 @@ private struct GeneralPane: View {
                         ForEach(Loc.supported, id: \.self) { l in Text(Loc.nativeNames[l] ?? l).tag(l) }
                     }
                     .labelsHidden().fixedSize()
+                }
+            }
+            Group_ {
+                SettingRow(title: L("外观"), note: L("跟随系统时随 macOS 的浅色、深色自动切换；选浅色或深色就一直保持。")) {
+                    Picker("", selection: $appearance) {
+                        Text(L("跟随系统外观")).tag(Appearance.system.rawValue)
+                        Divider()
+                        Text(L("浅色")).tag(Appearance.light.rawValue)
+                        Text(L("深色")).tag(Appearance.dark.rawValue)
+                    }
+                    .labelsHidden().fixedSize()
+                    .onChange(of: appearance) { _, v in Appearance(rawValue: v)?.apply() }
                 }
             }
             Group_ {
@@ -90,6 +117,7 @@ private struct GeneralPane: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(T.panel)
         .sheet(isPresented: $showPrivacy) { PrivacyView(firstRun: false) { showPrivacy = false } }
+        .onReceive(NotificationCenter.default.publisher(for: .skillMiniCloseSheets)) { _ in showPrivacy = false }
     }
 }
 
