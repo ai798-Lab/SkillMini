@@ -1,0 +1,6 @@
+[
+  {"title": "照 Figma 设计稿写代码", "reason": "这几个做的是同一件事：读 Figma 设计稿、生成前端代码，正文大同小异。", "members": ["implement-design", "figma-implement-design", "figma-design-to-code"]},
+  {"title": "Figma 使用总说明", "reason": "都是教模型怎么用 Figma MCP 的总说明，内容交叉。", "members": ["figma", "figma-use"]},
+  {"title": "UI 设计类", "reason": "都是前端界面设计指导，功能大面积重叠。", "members": ["frontend-design", "ui-ux-pro-max", "ui-ux-pro-max-skill", "ckm:design", "ckm:design-system", "ckm:ui-styling", "ui-ux-design", "ui-ux-design-system", "ui-styling"]},
+  {"title": "写 skill 的工具", "reason": "都是帮你创建、修改 skill 的流程，只留一个就够。", "members": ["skill-creator", "writing-skills", "anthropic-skills:skill-creator"]}
+]

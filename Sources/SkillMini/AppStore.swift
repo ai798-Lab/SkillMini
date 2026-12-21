@@ -1,0 +1,329 @@
+import SwiftUI
+import AppKit
+import SkillMiniCore
+
+@MainActor
+final class AppStore: ObservableObject {
+    let env = Env(home: ProcessInfo.processInfo.environment["SKILLMINI_HOME"] ?? NSHomeDirectory())
+    lazy var scanner = Scanner(env: env)
+    lazy var actions = Actions(env: env)
+    lazy var installer = Installer(env: env)
+
+    @Published var skills: [SkillItem] = []
+    @Published var trash: [TrashEntry] = []
+    @Published var intros: [String: IntroCard] = [:]
+    @Published var usage: [String: SkillUsage] = [:]
+    @Published var usageGeneratedAt: Date?
+    @Published var earliestLog: [Tool: Date] = [:]
+    @Published var overlaps: [OverlapGroup] = []
+    @Published var ignored: Set<String> = []
+    @Published var report = HealthReport(findings: [], budgets: [])
+    @Published var scanning = false
+    @Published var countingUsage = false
+    @Published var lastBatch: OperationBatch?
+    @Published var toast: String? { didSet { toastFailed = false } }
+    /// 这条提示是不是「没成功」：红灯，并且不自动收起
+    @Published var toastFailed = false
+    func fail(_ msg: String) { toast = msg; toastFailed = true }
+    @Published var selection: String?          // 全部 skill 页选中的 id
+    @Published var tab: MainTab = .health
+    @Published var search = ""
+    @Published var filter: ListFilter = .all
+    /// 每扫描完一次加一，体检页据此重放扫描动效
+    @Published var scanSerial = 0
+    /// 全景屏：每个工具里 AI 读清单的顺序（放得下的在前，被挤掉的在后）
+    @Published var listings: [Tool: [ListingSlot]] = [:]
+    @Published var lastScanAt: Date?
+    /// 把「可以停用」一栏全部照做之后的预估总分
+    @Published var projected = HealthScore()
+    @Published var showInstall = false
+    /// 等用户确认的动作（弹窗统一挂在 RootView 上）
+    @Published var pendingPlugin: SkillItem?
+    @Published var pendingDelete: [SkillItem] = []
+
+    enum ListFilter: Hashable { case all, claude, codex, off }
+
+    enum MainTab: String, CaseIterable, Identifiable {
+        case health, all, trash
+        var id: String { rawValue }
+    }
+
+    /// 简介卡 / 重叠组 / 语言包所在目录：开发时可用环境变量 SKILLMINI_DATA_DIR 指向源码目录（直接改 Markdown 即时生效），否则用 App 自带的
+    var dataRoot: String {
+        if let dev = ProcessInfo.processInfo.environment["SKILLMINI_DATA_DIR"], FS.exists(dev + "/intros") { return dev }
+        return Bundle.main.resourcePath.map { $0 + "/SkillMiniData" } ?? FileManager.default.currentDirectoryPath
+    }
+
+    /// 当前界面语言；变了整个界面重建一次
+    @Published var lang = Loc.lang
+
+    init() {
+        Loc.load(dir: dataRoot + "/loc")
+        lang = Loc.lang
+        loadIgnored()
+        reloadStatic()
+        refresh(animated: true)
+        actions.purgeExpired()
+    }
+
+    // MARK: - 数据
+
+    func reloadStatic() {
+        intros = Intros.load(dir: dataRoot + "/intros")
+        if let d = FileManager.default.contents(atPath: dataRoot + "/data/overlaps.json"),
+           let o = try? JSONDecoder().decode([OverlapGroup].self, from: d) { overlaps = o }
+        loadUsage()
+    }
+
+    /// animated：只有启动和用户主动点「重新扫描」才重播扫描动效；停用/删除后的静默刷新不重播
+    func refresh(animated: Bool = false) {
+        guard !scanning else { return }
+        scanning = true
+        let scanner = self.scanner
+        Task.detached {
+            let s = scanner.scanAll()
+            let t = scanner.scanTrash()
+            await MainActor.run {
+                self.skills = s
+                self.trash = t
+                self.scanning = false
+                self.lastScanAt = Date()
+                self.recompute()
+                if animated { self.scanSerial += 1 }
+            }
+        }
+    }
+
+    func recompute() {
+        let hc = HealthCheck(skills: skills, intros: intros, usage: usage, overlaps: overlaps, ignored: ignored,
+                             claudeBudgetChars: claudeBudget())
+        report = hc.run()
+        projected = hc.scoreAfterAdoptingRemovable()
+        listings = Dictionary(uniqueKeysWithValues: Tool.allCases.map { ($0, hc.listing(tool: $0)) })
+    }
+
+    /// Claude 清单额度估算：200K 上下文 × 1% ≈ 2,000 token ≈ 8,000 字符；
+    /// 若用户设了 SLASH_COMMAND_TOOL_CHAR_BUDGET 就用它
+    func claudeBudget() -> Int {
+        if let d = FileManager.default.contents(atPath: env.claudeSettings),
+           let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+            if let e = j["env"] as? [String: Any], let v = e["SLASH_COMMAND_TOOL_CHAR_BUDGET"] as? String, let n = Int(v) { return n }
+            if let f = j["skillListingBudgetFraction"] as? Double { return Int(f * 200_000 * 4) }
+        }
+        return 8000
+    }
+
+    func intro(_ s: SkillItem) -> IntroCard? { intros[s.name] ?? intros[s.dirName] }
+    func introStale(_ s: SkillItem) -> Bool {
+        guard let c = intro(s), !c.sourceHash.isEmpty, !s.hash.isEmpty else { return false }
+        // 有任何一个同名副本和卡片指纹一致就不算过期
+        return !skills.contains { ($0.name == s.name || $0.dirName == s.dirName) && $0.hash == c.sourceHash }
+    }
+
+    func use(_ s: SkillItem) -> ToolUsage {
+        let key = [s.name, s.dirName, String(s.name.split(separator: ":").last ?? "")].first { usage[$0] != nil }
+        return key.flatMap { usage[$0]?.forTool(s.tool) } ?? ToolUsage()
+    }
+    func item(_ id: String) -> SkillItem? { skills.first { $0.id == id } }
+
+    // MARK: - 调用次数
+
+    var usageFile: String { env.usageCache }
+
+    func loadUsage() {
+        let candidates = [usageFile, dataRoot + "/data/usage.json"]
+        guard let path = candidates.first(where: { FS.exists($0) }),
+              let d = FileManager.default.contents(atPath: path),
+              let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return }
+        let iso = ISO8601DateFormatter()
+        let isoFrac = ISO8601DateFormatter(); isoFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        func date(_ v: Any?) -> Date? {
+            guard let s = v as? String else { return nil }
+            return iso.date(from: s) ?? isoFrac.date(from: s)
+        }
+        func tu(_ v: Any?) -> ToolUsage {
+            guard let m = v as? [String: Any] else { return ToolUsage() }
+            return ToolUsage(total: m["total"] as? Int ?? 0, last90: m["last90"] as? Int ?? 0, last: date(m["last"]))
+        }
+        var out: [String: SkillUsage] = [:]
+        for (k, v) in (j["skills"] as? [String: Any]) ?? [:] {
+            let m = v as? [String: Any] ?? [:]
+            out[k] = SkillUsage(claude: tu(m["claude"]), codex: tu(m["codex"]))
+        }
+        usage = out
+        usageGeneratedAt = date(j["generatedAt"])
+        if let e = j["earliestLog"] as? [String: Any] {
+            earliestLog = [:]
+            if let c = date(e["claude"]) { earliestLog[.claude] = c }
+            if let c = date(e["codex"]) { earliestLog[.codex] = c }
+        }
+    }
+
+    /// 重新数一遍调用次数（调用 App 自带的 usage.py，只读本机对话记录）
+    func recountUsage() {
+        guard !countingUsage else { return }
+        let script = [dataRoot + "/tools/usage.py", Bundle.main.resourcePath.map { $0 + "/SkillMiniData/tools/usage.py" } ?? ""]
+            .first { FS.exists($0) }
+        guard let script else { fail(L("统计功能缺了文件，重新安装 Skill Mini 可以修好")); return }
+        countingUsage = true
+        toast = L("正在统计调用次数，要读一遍本机的对话记录，大约几分钟…")
+        let out = usageFile
+        try? FS.mkdirp(env.appSupport)
+        Task.detached {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+            p.arguments = ["-I", script, "--out", out]
+            p.standardOutput = FileHandle.nullDevice
+            p.standardError = FileHandle.nullDevice
+            let ok: Bool
+            do { try p.run(); p.waitUntilExit(); ok = p.terminationStatus == 0 } catch { ok = false }
+            await MainActor.run {
+                self.countingUsage = false
+                if ok { self.loadUsage(); self.recompute(); self.toast = L("调用次数已更新") }
+                else { self.fail(L("没统计成功：这台电脑上找不到 python3")) }
+            }
+        }
+    }
+
+    // MARK: - 动作
+
+    /// 批量动作的种类：每种动作的提示都是整句，方便各语言按自己的语序翻
+    enum Verb { case disable, enable, move, handle }
+
+    /// done：全部成功时的提示
+    func perform(_ verb: Verb, _ items: [SkillItem], done: String, _ act: @escaping (Actions, SkillItem) throws -> SkillOperation) {
+        let actions = self.actions
+        let n = items.count
+        let title: String
+        switch verb {
+        case .disable: title = L("停用 %@ 个", n)
+        case .enable: title = L("启用 %@ 个", n)
+        case .move: title = L("移走 %@ 个", n)
+        case .handle: title = L("处理 %@ 个", n)
+        }
+        let (batch, errors) = actions.runBatch(title: title, items: items) { try act(actions, $0) }
+        if !batch.ops.isEmpty { lastBatch = batch }
+        if errors.isEmpty {
+            toast = done
+        } else if batch.ops.isEmpty {
+            switch verb {
+            case .disable: fail(L("没停用成功：%@", errors.first!))
+            case .enable: fail(L("没启用成功：%@", errors.first!))
+            case .move: fail(L("没移走成功：%@", errors.first!))
+            case .handle: fail(L("没处理成功：%@", errors.first!))
+            }
+        } else {
+            fail(L("完成 %@ 个，%@ 个没成功：%@", batch.ops.count, errors.count, errors.first!))
+        }
+        refresh()
+    }
+
+    func disable(_ items: [SkillItem]) {
+        perform(.disable, items, done: items.count == 1 ? L("已停用「%@」。新开对话后生效", items[0].name) : L("已停用 %@ 个。新开对话后生效", items.count)) { try $0.disable($1) }
+    }
+    func enable(_ items: [SkillItem]) {
+        perform(.enable, items, done: items.count == 1 ? L("已启用「%@」。新开对话后生效", items[0].name) : L("已启用 %@ 个。新开对话后生效", items.count)) { try $0.enable($1) }
+    }
+    func delete(_ items: [SkillItem]) {
+        perform(.move, items, done: items.count == 1 ? L("已把「%@」移到回收站，30 天内可以恢复", items[0].name)
+                                                     : L("已把 %@ 个 Skill 移到回收站，30 天内可以恢复", items.count)) { try $0.delete($1) }
+    }
+
+    func apply(_ action: SuggestedAction, ids: [String]) {
+        let items = ids.compactMap(item)
+        switch action {
+        case .delete: delete(items)
+        case .disable: disable(items)
+        case .none: break
+        }
+    }
+
+    func undoLast() {
+        guard let b = lastBatch else { return }
+        do { try actions.undo(b); toast = L("已撤销，%@ 个 Skill 恢复原样", b.ops.count) }
+        catch { fail(error.localizedDescription) }
+        lastBatch = nil
+        refresh()
+    }
+
+    func restore(_ t: TrashEntry) {
+        do {
+            let op = try actions.restore(t)
+            lastBatch = actions.record(title: L("已恢复「%@」", t.meta.name), ops: [op])
+            toast = L("已恢复「%@」", t.meta.name)
+        } catch { fail(error.localizedDescription) }
+        refresh()
+    }
+
+    func purge(_ t: TrashEntry) {
+        do { try actions.purge(t); toast = L("已彻底删除「%@」", t.meta.name) } catch { fail(error.localizedDescription) }
+        refresh()
+    }
+
+    // MARK: - 忽略
+
+    func ignore(_ f: Finding) { ignored.insert(f.id); saveIgnored(); recompute() }
+    func ignoreAll(_ k: FindingKind) {
+        let list = report.of(k)
+        guard !list.isEmpty else { return }
+        list.forEach { ignored.insert($0.id) }
+        saveIgnored(); recompute()
+        toast = L("已忽略「%@」的 %@ 条建议。清单底部可以恢复", k.label, list.count)
+    }
+    func restoreAll() {
+        let list = trash
+        var ops: [SkillOperation] = [], errs = 0
+        for t in list { do { ops.append(try actions.restore(t)) } catch { errs += 1 } }
+        if !ops.isEmpty { lastBatch = actions.record(title: L("已恢复 %@ 个", ops.count), ops: ops) }
+        if errs == 0 { toast = L("已恢复 %@ 个", ops.count) } else { fail(L("恢复了 %@ 个，%@ 个没成功", ops.count, errs)) }
+        refresh()
+    }
+    /// 同一个插件里一共有几个 skill（开关插件前告诉用户会连带几个）
+    func pluginSiblings(_ s: SkillItem) -> Int {
+        guard let p = s.plugin else { return 1 }
+        return skills.filter { $0.tool == s.tool && $0.plugin == p }.count
+    }
+    /// 拨开关：普通 skill 直接开/关；插件里的要先确认（会连带整个插件）
+    func toggle(_ s: SkillItem) {
+        if s.togglesWholePlugin { pendingPlugin = s; return }
+        if s.isActive { disable([s]) } else { enable([s]) }
+    }
+    func confirmPluginToggle() {
+        guard let s = pendingPlugin else { return }
+        pendingPlugin = nil
+        if s.isActive { disable([s]) } else { enable([s]) }
+    }
+    func askDelete(_ items: [SkillItem]) { pendingDelete = items.filter(\.canDelete) }
+    func confirmDelete() { let items = pendingDelete; pendingDelete = []; if !items.isEmpty { delete(items) } }
+
+    /// 切换界面语言；nil = 跟随系统。体检建议里的文字是扫描时生成的，所以要重新算一遍
+    func setLanguage(_ choice: String?) {
+        Loc.set(choice)
+        lang = Loc.lang
+        refresh()
+    }
+
+    func go(_ t: MainTab, filter f: ListFilter? = nil) { tab = t; if let f { filter = f } }
+    func clearIgnored() { ignored = []; saveIgnored(); recompute() }
+
+    func loadIgnored() {
+        if let d = FileManager.default.contents(atPath: env.stateFile),
+           let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+           let arr = j["ignored"] as? [String] { ignored = Set(arr) }
+    }
+    func saveIgnored() {
+        try? FS.mkdirp(env.appSupport)
+        let d = try? JSONSerialization.data(withJSONObject: ["ignored": Array(ignored).sorted()], options: [.prettyPrinted])
+        try? d?.write(to: URL(fileURLWithPath: env.stateFile))
+    }
+
+    // MARK: - 其它
+
+    func reveal(_ s: SkillItem) {
+        NSWorkspace.shared.selectFile(s.path + "/SKILL.md", inFileViewerRootedAtPath: s.path)
+    }
+    func openSkillMd(_ s: SkillItem) {
+        NSWorkspace.shared.open(URL(fileURLWithPath: s.path + "/SKILL.md"))
+    }
+    func show(_ id: String) { selection = id; tab = .all }
+}

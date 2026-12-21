@@ -1,0 +1,332 @@
+import SwiftUI
+import AppKit
+import SkillMiniCore
+
+@main
+struct SkillMiniApp: App {
+    @StateObject private var store = AppStore()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+
+    var body: some Scene {
+        WindowGroup("Skill Mini") {
+            RootView()
+                .environmentObject(store)
+                .frame(minWidth: 1040, minHeight: 680 - 66)   // 系统会再加上标题栏高度，窗口最小正好 1040×680
+                .tint(T.org)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1280, height: 800)
+        .commands {
+            CommandGroup(replacing: .newItem) {}
+            CommandMenu("Skill") {
+                Button(L("重新扫描")) { store.refresh(animated: true) }.keyboardShortcut("r")
+                Button(L("撤销上一步")) { store.undoLast() }.keyboardShortcut("z").disabled(store.lastBatch == nil)
+                Divider()
+                Button(L("安装 Skill…")) { store.showInstall = true }.keyboardShortcut("i")
+                Divider()
+                Menu(L("语言")) {
+                    Button((Loc.choice == nil ? "✓ " : "") + L("跟随系统")) { store.setLanguage(nil) }
+                    Divider()
+                    ForEach(Loc.supported, id: \.self) { l in
+                        Button((Loc.choice == l ? "✓ " : "") + (Loc.nativeNames[l] ?? l)) { store.setLanguage(l) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        // 验收用：SKILLMINI_APPEARANCE=dark / light 强制深浅色
+        switch ProcessInfo.processInfo.environment["SKILLMINI_APPEARANCE"] {
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        default: break
+        }
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+/// 窗口骨架用系统的：只加一条空的统一工具栏，让红黄绿灯落在 52 高的标题栏正中
+private struct WindowSetup: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let v = NSView()
+        DispatchQueue.main.async {
+            guard let w = v.window else { return }
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+            w.styleMask.insert(.fullSizeContentView)
+            if w.toolbar == nil {
+                let tb = NSToolbar(identifier: "main")
+                tb.showsBaselineSeparator = false
+                w.toolbar = tb
+            }
+            w.toolbarStyle = .unified
+            w.isMovableByWindowBackground = false
+            // 验收用：SKILLMINI_WINDOW=1040x680 指定窗口大小
+            if let v = ProcessInfo.processInfo.environment["SKILLMINI_WINDOW"] {
+                let p = v.split(separator: "x").compactMap { Double($0) }
+                if p.count == 2 { w.setFrame(NSRect(x: w.frame.minX, y: w.frame.maxY - p[1], width: p[0], height: p[1]), display: true) }
+            }
+        }
+        return v
+    }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+enum Dim {
+    static let sidebar: CGFloat = 216
+    static let topBar: CGFloat = 52
+}
+
+struct RootView: View {
+    @EnvironmentObject var store: AppStore
+    @Environment(\.accessibilityReduceMotion) private var rm
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Sidebar()
+            VStack(spacing: 0) {
+                // 三个页面常驻不销毁：切回来时停在离开的地方（分类、滚动位置、排序都还在），只换显示哪一个
+                ZStack {
+                    page(.health) { HealthView() }
+                    page(.all) { AllSkillsView() }
+                    page(.trash) { TrashView() }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(rm ? nil : .easeOut(duration: 0.12), value: store.tab)
+                StatusBar()
+            }
+            .background(T.panel)
+        }
+        .ignoresSafeArea()
+        // 换语言时整个界面重建；阿拉伯语整体从右往左排
+        .id(store.lang)
+        .environment(\.layoutDirection, Loc.isRTL ? .rightToLeft : .leftToRight)
+        .environment(\.locale, Loc.locale)
+        .background(WindowSetup())
+        .sheet(isPresented: $store.showInstall) { InstallSheet().environmentObject(store) }
+        .alert(pluginTitle, isPresented: Binding(get: { store.pendingPlugin != nil }, set: { if !$0 { store.pendingPlugin = nil } })) {
+            Button(L("取消"), role: .cancel) { store.pendingPlugin = nil }
+            Button(store.pendingPlugin?.isActive == true ? L("停用整个插件") : L("启用整个插件")) { store.confirmPluginToggle() }
+        } message: {
+            if let s = store.pendingPlugin {
+                Text(s.isActive ? L("插件里的 Skill 不能单独开关。停用后，这个插件里的 %@ 个 Skill 会一起停用，随时可以改回来。", store.pluginSiblings(s))
+                     : L("插件里的 Skill 不能单独开关。启用后，这个插件里的 %@ 个 Skill 会一起启用，随时可以改回来。", store.pluginSiblings(s)))
+            }
+        }
+        .alert(deleteTitle, isPresented: Binding(get: { !store.pendingDelete.isEmpty }, set: { if !$0 { store.pendingDelete = [] } })) {
+            Button(L("取消"), role: .cancel) { store.pendingDelete = [] }
+            Button(L("移到回收站"), role: .destructive) { store.confirmDelete() }
+        } message: {
+            Text(store.pendingDelete.count == 1 && store.pendingDelete[0].isSymlink
+                 ? L("只删这个快捷方式，原文件不动。放进回收站，30 天内可以恢复。")
+                 : L("放进 Skill Mini 的回收站，30 天内可以恢复。如果是快捷方式，只删快捷方式本身，原文件不动。"))
+        }
+    }
+
+    func page<V: View>(_ t: AppStore.MainTab, @ViewBuilder _ content: () -> V) -> some View {
+        let on = store.tab == t
+        return content().opacity(on ? 1 : 0).allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
+    }
+
+    var pluginTitle: String {
+        guard let s = store.pendingPlugin else { return "" }
+        let name = String(s.plugin?.split(separator: "@").first ?? "")
+        return s.isActive ? L("停用插件「%@」？", name) : L("启用插件「%@」？", name)
+    }
+    var deleteTitle: String {
+        let d = store.pendingDelete
+        return d.count == 1 ? L("把「%@」移到回收站？", d[0].name) : L("把 %@ 个 Skill 移到回收站？", d.count)
+    }
+}
+
+// MARK: - 侧栏
+
+struct Sidebar: View {
+    @EnvironmentObject var store: AppStore
+    @Environment(\.accessibilityReduceMotion) private var rm
+    @Namespace private var ns
+
+    /// 现在选中的是哪一项
+    var sel: String {
+        switch store.tab {
+        case .health: return "health"
+        case .trash: return "trash"
+        case .all: return store.filter == .claude ? "cc" : (store.filter == .codex ? "cx" : "all")
+        }
+    }
+
+    var body: some View {
+        let todo = store.report.of(.removable).count + store.report.of(.duplicate).count
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear.frame(height: Dim.topBar)
+            MonoLabel("SKILL MINI", tracking: 1.6).padding(.init(top: 16, leading: 12, bottom: 8, trailing: 12))
+            SideItem(icon: "health", title: L("体检"), count: todo, on: sel == "health", ns: ns) { store.go(.health) }
+            SideItem(icon: "all", title: L("全部 Skill"), count: store.skills.count, on: sel == "all", ns: ns) { store.go(.all, filter: .all) }
+            SideItem(icon: "trash", title: L("回收站"), count: store.trash.count, on: sel == "trash", ns: ns) { store.go(.trash) }
+            MonoLabel(L("工具"), tracking: 1.6).padding(.init(top: 16, leading: 12, bottom: 8, trailing: 12))
+            SideItem(icon: "cc", title: "Claude Code", count: store.skills.filter { $0.tool == .claude }.count,
+                     on: sel == "cc", ns: ns) { store.go(.all, filter: .claude) }
+            SideItem(icon: "cx", title: "Codex", count: store.skills.filter { $0.tool == .codex }.count,
+                     on: sel == "cx", ns: ns) { store.go(.all, filter: .codex) }
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 12) {
+                Grille()
+                Text(L("本机运行 · 不上传\nai798 Lab · v%@", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"))
+                    .font(T.mono(10, .medium)).tracking(T.trk(1)).lineSpacing(4).foregroundStyle(T.ink3)
+            }
+            .padding(.horizontal, 8)
+        }
+        .padding(.horizontal, 12).padding(.bottom, 12)
+        // 选中底从旧的一项滑到新的一项：缓出、不回弹
+        .animation(rm ? nil : .easeOut(duration: 0.18), value: sel)
+        .frame(width: Dim.sidebar)
+        .background(LinearGradient(colors: [T.chassis, T.chassis2], startPoint: .top, endPoint: .bottom))
+        .overlay(alignment: .trailing) { T.line.frame(width: 1) }
+    }
+}
+
+struct SideItem: View {
+    let icon: String, title: String, count: Int, on: Bool
+    let ns: Namespace.ID
+    let action: () -> Void
+    @State private var hover = false
+    @State private var play = 0
+    @Environment(\.accessibilityReduceMotion) private var rm
+
+    var body: some View {
+        Button { play += 1; action() } label: {
+            HStack(spacing: 8) {
+                SideIcon(name: icon, size: 30, playTick: play)
+                    .padding(.leading, -4).padding(.trailing, -1)
+                // 字重不随选中变化：变粗会让这一行左右挤一下
+                Text(title).font(T.ui(13, .medium)).foregroundStyle(on ? T.ink : T.ink2).lineLimit(1)
+                Spacer(minLength: 4)
+                Text("\(count)").font(T.mono(11, .medium)).foregroundStyle(on ? T.ink : T.ink3)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .background {
+                RoundedRectangle(cornerRadius: 8).fill(Color(l: 0x000000, d: 0xFFFFFF, la: 0.04, da: 0.04)).opacity(hover && !on ? 1 : 0)
+                if on {
+                    CapFace(radius: 8)
+                        .overlay(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 2).fill(T.org).frame(width: 3, height: 12).shadow(color: T.org, radius: 3).offset(x: -6)
+                        }
+                        .matchedGeometryEffect(id: "selected", in: ns)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // 划过只变底色；图标的动效只留给点击
+        .onHover { hover = $0 }
+        .animation(rm ? nil : .easeOut(duration: 0.12), value: hover)
+        .accessibilityLabel(L("%@，%@", title, count))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+// MARK: - 标题栏（内容区顶部 52 高）
+
+struct TopBar<Trailing: View>: View {
+    let title: String
+    let subtitle: String
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(T.ui(15, .bold)).foregroundStyle(T.ink)
+                Text(subtitle).font(T.ui(11)).foregroundStyle(T.ink3).lineLimit(1)
+            }
+            Spacer(minLength: 12)
+            trailing
+        }
+        .padding(.horizontal, 20)
+        // 界面是阿拉伯语、系统却是从左往右时，窗口左上角的红黄绿按钮还在左边，顶栏右侧（镜像后在左边）给它们让出位置
+        .padding(.trailing, Loc.isRTL && NSApp.userInterfaceLayoutDirection == .leftToRight ? 64 : 0)
+        .frame(height: Dim.topBar)
+        .background(LinearGradient(colors: [T.panel.mix(T.chassis, 0.3), T.panel], startPoint: .top, endPoint: .bottom))
+        .overlay(alignment: .bottom) { T.line.frame(height: 1) }
+    }
+}
+
+extension Color {
+    /// 两个颜色按比例混合（跟随深浅色）
+    func mix(_ other: Color, _ t: Double) -> Color {
+        Color(nsColor: NSColor(name: nil) { ap in
+            var out = NSColor.clear
+            ap.performAsCurrentDrawingAppearance {
+                let a = NSColor(self).usingColorSpace(.sRGB) ?? .clear, b = NSColor(other).usingColorSpace(.sRGB) ?? .clear
+                out = a.blended(withFraction: t, of: b) ?? a
+            }
+            return out
+        })
+    }
+}
+
+/// 两颗全局键：重新扫描、安装
+struct GlobalKeys: View {
+    @EnvironmentObject var store: AppStore
+    var compact = false
+    var body: some View {
+        Button { store.refresh(animated: true) } label: {
+            if compact { Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .semibold)) }
+            else { HStack(spacing: 8) { Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .semibold)); Text(L("重新扫描")); KeyHint("⌘R") } }
+        }
+        .key(square: compact)
+        .help(L("重新扫描本机所有 Skill（⌘R）"))
+        .disabled(store.scanning)
+        Button { store.showInstall = true } label: {
+            HStack(spacing: 8) { Image(systemName: "plus").font(.system(size: 11, weight: .bold)); Text(L("安装")) }
+        }
+        .key(.orange)
+        .help(L("从 GitHub、文件夹或 zip 安装 Skill"))
+    }
+}
+
+// MARK: - 底部状态条：结果提示 + 撤销。推上来时内容区让位，不挡东西。
+
+struct StatusBar: View {
+    @EnvironmentObject var store: AppStore
+    @Environment(\.accessibilityReduceMotion) private var rm
+
+    var body: some View {
+        let msg = store.toast
+        let failed = store.toastFailed
+        // 这一条常驻：有没有提示，高度都不变，页面内容不会被它顶上顶下
+        HStack(spacing: 12) {
+            LED(color: msg == nil ? T.ink2.opacity(0.35) : (failed ? T.red : (store.countingUsage ? T.amb : T.grn)))
+            Text(msg ?? L("停用和移到回收站都可以撤销"))
+                .font(T.ui(12)).foregroundStyle(msg == nil ? T.ink2 : T.ink).lineLimit(1).truncationMode(.middle).help(msg ?? "")
+                .id(msg ?? "").transition(.opacity)
+            Spacer(minLength: 12)
+            if store.lastBatch != nil {
+                Button { store.undoLast() } label: { HStack(spacing: 4) { Text(L("撤销")); KeyHint("⌘Z") } }.key(height: 24)
+                    .transition(.opacity)
+            }
+            if msg != nil {
+                Button { store.toast = nil } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(T.ink2) }
+                    .key(height: 24, square: true).help(L("关闭")).accessibilityLabel(L("关闭"))
+                    .transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 20)
+        .frame(height: 36)
+        .background(T.chassis)
+        .overlay(alignment: .top) { T.line.frame(height: 1) }
+        .animation(rm ? nil : .easeOut(duration: 0.16), value: msg)
+        .animation(rm ? nil : .easeOut(duration: 0.16), value: store.lastBatch != nil)
+        // 普通提示 5 秒后淡回常驻的那句（⌘Z 仍然可以撤销）；失败和进行中的提示留着
+        .task(id: msg) {
+            guard msg != nil, !failed, !store.countingUsage else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled, store.toast == msg { store.toast = nil }
+        }
+    }
+}
