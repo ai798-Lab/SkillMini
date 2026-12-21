@@ -16,7 +16,12 @@ Skill Mini is local-first. It has no account, no analytics and no telemetry.
 
 ## Network
 
-The only network access is `git clone` from github.com, and only when you install a skill from a GitHub URL. Nothing else leaves your Mac.
+Skill Mini goes online in only two cases:
+
+- `git clone` from github.com, when you install a skill from a GitHub URL.
+- Update checks: once a day (or when you click "Check for Updates") it downloads `appcast.xml` from the latest GitHub Release, via the [Sparkle](https://sparkle-project.org) framework. The request carries the app version in its user agent and nothing else; system profiling is off. You can turn automatic checks off in Settings.
+
+Your skills, settings and conversation logs never leave your Mac.
 
 ## Contact
 

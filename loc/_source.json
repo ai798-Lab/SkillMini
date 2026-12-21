@@ -103,7 +103,7 @@
  "项目": {
   "where": [
    "AllSkillsView.swift:51",
-   "AllSkillsView.swift:382",
+   "AllSkillsView.swift:387",
    "Models.swift:22"
   ],
   "code": [
@@ -196,7 +196,7 @@
  "全部 Skill": {
   "where": [
    "AllSkillsView.swift:117",
-   "App.swift:169"
+   "App.swift:177"
   ],
   "code": [
    "default: return L(\"全部 Skill\")",
@@ -230,7 +230,7 @@
    "AllSkillsView.swift:144",
    "HealthView.swift:101",
    "HealthView.swift:222",
-   "HealthView.swift:473"
+   "HealthView.swift:483"
   ],
   "code": [
    "Text(store.scanning ? L(\"正在扫描…\") : L(\"没找到。换个词，或把筛选切回「全部」\")).font(T.ui(13)).foregroundStyle(T.ink3)",
@@ -265,7 +265,7 @@
  "启用 %@": {
   "where": [
    "AllSkillsView.swift:209",
-   "HealthView.swift:738"
+   "HealthView.swift:748"
   ],
   "code": [
    "Toggle(L(\"启用 %@\", s.name), isOn: Binding(get: { s.isActive }, set: { _ in store.toggle(s) }))",
@@ -364,10 +364,10 @@
  "已停用": {
   "where": [
    "AllSkillsView.swift:262",
-   "AllSkillsView.swift:322",
+   "AllSkillsView.swift:327",
    "Components.swift:16",
-   "HealthView.swift:435",
-   "HealthView.swift:525",
+   "HealthView.swift:445",
+   "HealthView.swift:535",
    "Theme.swift:313"
   ],
   "code": [
@@ -399,17 +399,17 @@
  },
  "次\n90 天": {
   "where": [
-   "AllSkillsView.swift:281"
+   "AllSkillsView.swift:280"
   ],
   "code": [
-   "Text(L(\"次\\n90 天\")).font(T.mono(10)).tracking(T.trk(1)).lineSpacing(3).foregroundStyle(T.lcdDim).fixedSize()"
+   "let unit = Text(L(\"次\\n90 天\")).font(T.mono(10)).tracking(T.trk(1)).lineSpacing(3).foregroundStyle(T.lcdDim).fixedSize()"
   ],
-  "kind": "text",
-  "note": "正文：可以换行，长度适中"
+  "kind": "label",
+  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
  },
  "累计": {
   "where": [
-   "AllSkillsView.swift:286"
+   "AllSkillsView.swift:291"
   ],
   "code": [
    "splitCell(L(\"累计\"), \"\\(u.total)\")"
@@ -419,7 +419,7 @@
  },
  "最近": {
   "where": [
-   "AllSkillsView.swift:287"
+   "AllSkillsView.swift:292"
   ],
   "code": [
    "splitCell(L(\"最近\"), u.last.map(Fmt.ago) ?? \"—\")"
@@ -429,7 +429,7 @@
  },
  "近 90 天调用 %@ 次，累计 %@ 次": {
   "where": [
-   "AllSkillsView.swift:293"
+   "AllSkillsView.swift:298"
   ],
   "code": [
    ".accessibilityLabel(L(\"近 90 天调用 %@ 次，累计 %@ 次\", u.last90, u.total))"
@@ -439,7 +439,7 @@
  },
  "启用": {
   "where": [
-   "AllSkillsView.swift:305",
+   "AllSkillsView.swift:310",
    "HealthView.swift:155",
    "HealthView.swift:155"
   ],
@@ -452,8 +452,8 @@
  },
  "在 Finder 中显示": {
   "where": [
-   "AllSkillsView.swift:309",
-   "AllSkillsView.swift:309"
+   "AllSkillsView.swift:314",
+   "AllSkillsView.swift:314"
   ],
   "code": [
    "Button(compact ? \"Finder\" : L(\"在 Finder 中显示\")) { store.reveal(s) }.key().disabled(s.symlinkBroken).help(L(\"在 Finder 中显示\"))",
@@ -464,9 +464,9 @@
  },
  "打开 SKILL.md": {
   "where": [
-   "AllSkillsView.swift:310",
-   "AllSkillsView.swift:310",
-   "HealthView.swift:801"
+   "AllSkillsView.swift:315",
+   "AllSkillsView.swift:315",
+   "HealthView.swift:811"
   ],
   "code": [
    "Button(compact ? \"SKILL.md\" : L(\"打开 SKILL.md\")) { store.openSkillMd(s) }.key().disabled(s.symlinkBroken).help(L(\"打开 SKILL.md\"))",
@@ -477,7 +477,7 @@
  },
  "移走…": {
   "where": [
-   "AllSkillsView.swift:312"
+   "AllSkillsView.swift:317"
   ],
   "code": [
    "Button { store.askDelete([s]) } label: { HStack(spacing: 8) { LED(color: T.red); Text(compact ? L(\"移走…\") : L(\"移到回收站…\")) } }.key().help(L(\"移到回收站，30 天内可以恢复\"))"
@@ -487,8 +487,8 @@
  },
  "移到回收站…": {
   "where": [
-   "AllSkillsView.swift:312",
-   "HealthView.swift:793"
+   "AllSkillsView.swift:317",
+   "HealthView.swift:803"
   ],
   "code": [
    "Button { store.askDelete([s]) } label: { HStack(spacing: 8) { LED(color: T.red); Text(compact ? L(\"移走…\") : L(\"移到回收站…\")) } }.key().help(L(\"移到回收站，30 天内可以恢复\"))",
@@ -499,7 +499,7 @@
  },
  "移到回收站，30 天内可以恢复": {
   "where": [
-   "AllSkillsView.swift:312"
+   "AllSkillsView.swift:317"
   ],
   "code": [
    "Button { store.askDelete([s]) } label: { HStack(spacing: 8) { LED(color: T.red); Text(compact ? L(\"移走…\") : L(\"移到回收站…\")) } }.key().help(L(\"移到回收站，30 天内可以恢复\"))"
@@ -509,7 +509,7 @@
  },
  "已启用（整个插件）": {
   "where": [
-   "AllSkillsView.swift:321"
+   "AllSkillsView.swift:326"
   ],
   "code": [
    "case .enabled: return s.togglesWholePlugin ? L(\"已启用（整个插件）\") : L(\"已启用\")"
@@ -519,7 +519,7 @@
  },
  "已启用": {
   "where": [
-   "AllSkillsView.swift:321",
+   "AllSkillsView.swift:326",
    "Theme.swift:313"
   ],
   "code": [
@@ -531,7 +531,7 @@
  },
  "插件已停用": {
   "where": [
-   "AllSkillsView.swift:323",
+   "AllSkillsView.swift:328",
    "Components.swift:17"
   ],
   "code": [
@@ -543,7 +543,7 @@
  },
  "插件里的 Skill 不能单独开关，只能整个插件「%@」一起开关。": {
   "where": [
-   "AllSkillsView.swift:343"
+   "AllSkillsView.swift:348"
   ],
   "code": [
    "if s.togglesWholePlugin { HintLine(text: L(\"插件里的 Skill 不能单独开关，只能整个插件「%@」一起开关。\", s.plugin ?? \"\")) }"
@@ -553,7 +553,7 @@
  },
  "这个 Skill 是 %@ 装进来的。移到回收站后，%@ 下次升级可能又把它装回来；不想用它，停用更稳。": {
   "where": [
-   "AllSkillsView.swift:344"
+   "AllSkillsView.swift:349"
   ],
   "code": [
    "if let m = s.managedBy { HintLine(text: L(\"这个 Skill 是 %@ 装进来的。移到回收站后，%@ 下次升级可能又把它装回来；不想用它，停用更稳。\", m, m), led: T.amb) }"
@@ -563,7 +563,7 @@
  },
  "已停用。只是在 %@ 的设置里关掉了，文件还在原处。": {
   "where": [
-   "AllSkillsView.swift:346"
+   "AllSkillsView.swift:351"
   ],
   "code": [
    "HintLine(text: L(\"已停用。只是在 %@ 的设置里关掉了，文件还在原处。\", s.tool.label))"
@@ -573,7 +573,7 @@
  },
  "写在 ~/.claude/settings.json 的 skillOverrides 里": {
   "where": [
-   "AllSkillsView.swift:347"
+   "AllSkillsView.swift:352"
   ],
   "code": [
    ".help(s.tool == .claude ? L(\"写在 ~/.claude/settings.json 的 skillOverrides 里\") : L(\"写在 ~/.codex/config.toml 的 skills.config 里\"))"
@@ -583,7 +583,7 @@
  },
  "写在 ~/.codex/config.toml 的 skills.config 里": {
   "where": [
-   "AllSkillsView.swift:347"
+   "AllSkillsView.swift:352"
   ],
   "code": [
    ".help(s.tool == .claude ? L(\"写在 ~/.claude/settings.json 的 skillOverrides 里\") : L(\"写在 ~/.codex/config.toml 的 skills.config 里\"))"
@@ -593,7 +593,7 @@
  },
  "这是个快捷方式，指向的文件夹已经不存在了。": {
   "where": [
-   "AllSkillsView.swift:349"
+   "AllSkillsView.swift:354"
   ],
   "code": [
    "if s.symlinkBroken { HintLine(text: L(\"这是个快捷方式，指向的文件夹已经不存在了。\"), led: T.red) }"
@@ -603,7 +603,7 @@
  },
  "这个 Skill 的内容在写简介之后改过，简介可能过期了。": {
   "where": [
-   "AllSkillsView.swift:350"
+   "AllSkillsView.swift:355"
   ],
   "code": [
    "if card != nil, store.introStale(s) { HintLine(text: L(\"这个 Skill 的内容在写简介之后改过，简介可能过期了。\"), led: T.amb) }"
@@ -613,7 +613,7 @@
  },
  "解决什么问题": {
   "where": [
-   "AllSkillsView.swift:355"
+   "AllSkillsView.swift:360"
   ],
   "code": [
    "block(\"01\", L(\"解决什么问题\")) { bullets(c.problems) }"
@@ -623,7 +623,7 @@
  },
  "产出什么": {
   "where": [
-   "AllSkillsView.swift:357"
+   "AllSkillsView.swift:362"
   ],
   "code": [
    "block(\"02\", L(\"产出什么\")) { body13(c.output) }"
@@ -633,7 +633,7 @@
  },
  "怎么叫它": {
   "where": [
-   "AllSkillsView.swift:358"
+   "AllSkillsView.swift:363"
   ],
   "code": [
    "block(\"03\", L(\"怎么叫它\")) { says(c.triggers) }"
@@ -643,7 +643,7 @@
  },
  "需要什么": {
   "where": [
-   "AllSkillsView.swift:362"
+   "AllSkillsView.swift:367"
   ],
   "code": [
    "block(\"04\", L(\"需要什么\")) { Text(c.dependencies).font(T.ui(13)).lineSpacing(4).foregroundStyle(T.ink2).fixedSize(horizontal: false, vertical: true) }"
@@ -653,7 +653,7 @@
  },
  "备注": {
   "where": [
-   "AllSkillsView.swift:365"
+   "AllSkillsView.swift:370"
   ],
   "code": [
    "if !c.note.isEmpty { GridRow { block(\"06\", L(\"备注\")) { body13(c.note) }.gridCellColumns(2) } }"
@@ -663,7 +663,7 @@
  },
  "这个 Skill 还没有简介，下面是它自带的描述。": {
   "where": [
-   "AllSkillsView.swift:368"
+   "AllSkillsView.swift:373"
   ],
   "code": [
    "HintLine(text: L(\"这个 Skill 还没有简介，下面是它自带的描述。\"))"
@@ -673,7 +673,7 @@
  },
  "位置": {
   "where": [
-   "AllSkillsView.swift:375"
+   "AllSkillsView.swift:380"
   ],
   "code": [
    "fact(L(\"位置\"), Fmt.home(s.path)).gridCellColumns(2)"
@@ -683,7 +683,7 @@
  },
  "文件大小": {
   "where": [
-   "AllSkillsView.swift:376"
+   "AllSkillsView.swift:381"
   ],
   "code": [
    "fact(L(\"文件大小\"), Fmt.bytes(s.skillMdBytes))"
@@ -693,7 +693,7 @@
  },
  "来源": {
   "where": [
-   "AllSkillsView.swift:377"
+   "AllSkillsView.swift:382"
   ],
   "code": [
    "fact(L(\"来源\"), s.source.label)"
@@ -703,7 +703,7 @@
  },
  "原文件": {
   "where": [
-   "AllSkillsView.swift:381"
+   "AllSkillsView.swift:386"
   ],
   "code": [
    "if s.isSymlink { fact(L(\"原文件\"), Fmt.home(s.realPath)).gridCellColumns(2) }"
@@ -713,7 +713,7 @@
  },
  "（没有）": {
   "where": [
-   "AllSkillsView.swift:387"
+   "AllSkillsView.swift:392"
   ],
   "code": [
    "Text(s.description.isEmpty ? L(\"（没有）\") : s.description)"
@@ -723,7 +723,7 @@
  },
  "原始描述": {
   "where": [
-   "AllSkillsView.swift:390"
+   "AllSkillsView.swift:395"
   ],
   "code": [
    "} label: { MonoLabel(L(\"原始描述\")) }"
@@ -733,27 +733,27 @@
  },
  "「": {
   "where": [
-   "AllSkillsView.swift:419"
+   "AllSkillsView.swift:424"
   ],
   "code": [
-   "(Text(L(\"「\")).foregroundStyle(T.ink3) + Text(t).foregroundStyle(T.ink) + Text(L(\"」\")).foregroundStyle(T.ink3))"
+   "(Text(L(\"「\")).foregroundStyle(T.ink3) + Text(t.trimmingCharacters(in: CharacterSet(charactersIn: \"「」“”\\\"'『』\"))).foregroundStyle(T.ink) + Text(L(\"」\")).foregroundStyle(T.ink3))"
   ],
   "kind": "text",
   "note": "正文：可以换行，长度适中"
  },
  "」": {
   "where": [
-   "AllSkillsView.swift:419"
+   "AllSkillsView.swift:424"
   ],
   "code": [
-   "(Text(L(\"「\")).foregroundStyle(T.ink3) + Text(t).foregroundStyle(T.ink) + Text(L(\"」\")).foregroundStyle(T.ink3))"
+   "(Text(L(\"「\")).foregroundStyle(T.ink3) + Text(t.trimmingCharacters(in: CharacterSet(charactersIn: \"「」“”\\\"'『』\"))).foregroundStyle(T.ink) + Text(L(\"」\")).foregroundStyle(T.ink3))"
   ],
   "kind": "text",
   "note": "正文：可以换行，长度适中"
  },
  "描述 %@/1,024": {
   "where": [
-   "AllSkillsView.swift:428"
+   "AllSkillsView.swift:433"
   ],
   "code": [
    "return block(\"05\", compact ? L(\"描述 %@/1,024\", n.formatted()) : L(\"描述长度 · %@ / 1,024\", n.formatted())) {"
@@ -763,7 +763,7 @@
  },
  "描述长度 · %@ / 1,024": {
   "where": [
-   "AllSkillsView.swift:428"
+   "AllSkillsView.swift:433"
   ],
   "code": [
    "return block(\"05\", compact ? L(\"描述 %@/1,024\", n.formatted()) : L(\"描述长度 · %@ / 1,024\", n.formatted())) {"
@@ -773,7 +773,7 @@
  },
  "1,024 偏长": {
   "where": [
-   "AllSkillsView.swift:435"
+   "AllSkillsView.swift:440"
   ],
   "code": [
    "Text(compact ? \"1,024\" : L(\"1,024 偏长\")).fixedSize().position(x: g.size.width * 2 / 3, y: 7)"
@@ -783,7 +783,7 @@
  },
  "超过 1,536 字符，后半段会被 Claude Code 截掉。": {
   "where": [
-   "AllSkillsView.swift:440"
+   "AllSkillsView.swift:445"
   ],
   "code": [
    "if over { HintLine(text: L(\"超过 1,536 字符，后半段会被 Claude Code 截掉。\"), led: T.red).frame(maxWidth: .infinity, alignment: .leading) }"
@@ -793,8 +793,8 @@
  },
  "重新扫描": {
   "where": [
-   "App.swift:22",
-   "App.swift:280"
+   "App.swift:24",
+   "App.swift:288"
   ],
   "code": [
    "Button(L(\"重新扫描\")) { store.refresh(animated: true) }.keyboardShortcut(\"r\")",
@@ -805,7 +805,7 @@
  },
  "撤销上一步": {
   "where": [
-   "App.swift:23"
+   "App.swift:25"
   ],
   "code": [
    "Button(L(\"撤销上一步\")) { store.undoLast() }.keyboardShortcut(\"z\").disabled(store.lastBatch == nil)"
@@ -815,7 +815,7 @@
  },
  "安装 Skill…": {
   "where": [
-   "App.swift:25"
+   "App.swift:27"
   ],
   "code": [
    "Button(L(\"安装 Skill…\")) { store.showInstall = true }.keyboardShortcut(\"i\")"
@@ -825,30 +825,34 @@
  },
  "语言": {
   "where": [
-   "App.swift:27"
+   "App.swift:29",
+   "SettingsView.swift:61"
   ],
   "code": [
-   "Menu(L(\"语言\")) {"
+   "Menu(L(\"语言\")) {",
+   "SettingRow(title: L(\"语言\"), note: L(\"换语言后界面马上切换；系统菜单要重新打开 App 才会跟着换。\")) {"
   ],
-  "kind": "text",
-  "note": "正文：可以换行，长度适中"
+  "kind": "label",
+  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
  },
  "跟随系统": {
   "where": [
-   "App.swift:28"
+   "App.swift:30",
+   "SettingsView.swift:63"
   ],
   "code": [
-   "Button((Loc.choice == nil ? \"✓ \" : \"\") + L(\"跟随系统\")) { store.setLanguage(nil) }"
+   "Button((Loc.choice == nil ? \"✓ \" : \"\") + L(\"跟随系统\")) { store.setLanguage(nil) }",
+   "Text(L(\"跟随系统\")).tag(\"\")"
   ],
   "kind": "button",
   "note": "按钮：动词开头，英文尽量 ≤ 24 字符"
  },
  "取消": {
   "where": [
-   "App.swift:113",
-   "App.swift:122",
-   "HealthView.swift:874",
-   "HealthView.swift:889",
+   "App.swift:121",
+   "App.swift:130",
+   "HealthView.swift:884",
+   "HealthView.swift:899",
    "TrashAndInstall.swift:36",
    "TrashAndInstall.swift:40",
    "TrashAndInstall.swift:192"
@@ -862,7 +866,7 @@
  },
  "停用整个插件": {
   "where": [
-   "App.swift:114"
+   "App.swift:122"
   ],
   "code": [
    "Button(store.pendingPlugin?.isActive == true ? L(\"停用整个插件\") : L(\"启用整个插件\")) { store.confirmPluginToggle() }"
@@ -872,7 +876,7 @@
  },
  "启用整个插件": {
   "where": [
-   "App.swift:114"
+   "App.swift:122"
   ],
   "code": [
    "Button(store.pendingPlugin?.isActive == true ? L(\"停用整个插件\") : L(\"启用整个插件\")) { store.confirmPluginToggle() }"
@@ -882,7 +886,7 @@
  },
  "插件里的 Skill 不能单独开关。停用后，这个插件里的 %@ 个 Skill 会一起停用，随时可以改回来。": {
   "where": [
-   "App.swift:117"
+   "App.swift:125"
   ],
   "code": [
    "Text(s.isActive ? L(\"插件里的 Skill 不能单独开关。停用后，这个插件里的 %@ 个 Skill 会一起停用，随时可以改回来。\", store.pluginSiblings(s))"
@@ -892,7 +896,7 @@
  },
  "插件里的 Skill 不能单独开关。启用后，这个插件里的 %@ 个 Skill 会一起启用，随时可以改回来。": {
   "where": [
-   "App.swift:118"
+   "App.swift:126"
   ],
   "code": [
    ": L(\"插件里的 Skill 不能单独开关。启用后，这个插件里的 %@ 个 Skill 会一起启用，随时可以改回来。\", store.pluginSiblings(s)))"
@@ -902,8 +906,8 @@
  },
  "移到回收站": {
   "where": [
-   "App.swift:123",
-   "HealthView.swift:890",
+   "App.swift:131",
+   "HealthView.swift:900",
    "HealthCheck.swift:25"
   ],
   "code": [
@@ -915,7 +919,7 @@
  },
  "只删这个快捷方式，原文件不动。放进回收站，30 天内可以恢复。": {
   "where": [
-   "App.swift:126"
+   "App.swift:134"
   ],
   "code": [
    "? L(\"只删这个快捷方式，原文件不动。放进回收站，30 天内可以恢复。\")"
@@ -925,7 +929,7 @@
  },
  "放进 Skill Mini 的回收站，30 天内可以恢复。如果是快捷方式，只删快捷方式本身，原文件不动。": {
   "where": [
-   "App.swift:127"
+   "App.swift:135"
   ],
   "code": [
    ": L(\"放进 Skill Mini 的回收站，30 天内可以恢复。如果是快捷方式，只删快捷方式本身，原文件不动。\"))"
@@ -935,7 +939,7 @@
  },
  "停用插件「%@」？": {
   "where": [
-   "App.swift:139"
+   "App.swift:147"
   ],
   "code": [
    "return s.isActive ? L(\"停用插件「%@」？\", name) : L(\"启用插件「%@」？\", name)"
@@ -945,7 +949,7 @@
  },
  "启用插件「%@」？": {
   "where": [
-   "App.swift:139"
+   "App.swift:147"
   ],
   "code": [
    "return s.isActive ? L(\"停用插件「%@」？\", name) : L(\"启用插件「%@」？\", name)"
@@ -955,7 +959,7 @@
  },
  "把「%@」移到回收站？": {
   "where": [
-   "App.swift:143"
+   "App.swift:151"
   ],
   "code": [
    "return d.count == 1 ? L(\"把「%@」移到回收站？\", d[0].name) : L(\"把 %@ 个 Skill 移到回收站？\", d.count)"
@@ -965,7 +969,7 @@
  },
  "把 %@ 个 Skill 移到回收站？": {
   "where": [
-   "App.swift:143"
+   "App.swift:151"
   ],
   "code": [
    "return d.count == 1 ? L(\"把「%@」移到回收站？\", d[0].name) : L(\"把 %@ 个 Skill 移到回收站？\", d.count)"
@@ -975,7 +979,7 @@
  },
  "体检": {
   "where": [
-   "App.swift:168",
+   "App.swift:176",
    "HealthView.swift:71"
   ],
   "code": [
@@ -987,7 +991,7 @@
  },
  "回收站": {
   "where": [
-   "App.swift:170",
+   "App.swift:178",
    "TrashAndInstall.swift:12"
   ],
   "code": [
@@ -999,7 +1003,7 @@
  },
  "工具": {
   "where": [
-   "App.swift:171"
+   "App.swift:179"
   ],
   "code": [
    "MonoLabel(L(\"工具\"), tracking: 1.6).padding(.init(top: 16, leading: 12, bottom: 8, trailing: 12))"
@@ -1009,18 +1013,18 @@
  },
  "本机运行 · 不上传\nai798 Lab · v%@": {
   "where": [
-   "App.swift:179"
+   "App.swift:187"
   ],
   "code": [
-   "Text(L(\"本机运行 · 不上传\\nai798 Lab · v%@\", Bundle.main.infoDictionary?[\"CFBundleShortVersionString\"] as? String ?? \"dev\"))"
+   "Text(L(\"本机运行 · 不上传\\nai798 Lab · v%@\", AppVersion.short))"
   ],
   "kind": "text",
   "note": "正文：可以换行，长度适中"
  },
  "%@，%@": {
   "where": [
-   "App.swift:229",
-   "HealthView.swift:581"
+   "App.swift:237",
+   "HealthView.swift:591"
   ],
   "code": [
    ".accessibilityLabel(L(\"%@，%@\", title, count))",
@@ -1031,7 +1035,7 @@
  },
  "重新扫描本机所有 Skill（⌘R）": {
   "where": [
-   "App.swift:283"
+   "App.swift:291"
   ],
   "code": [
    ".help(L(\"重新扫描本机所有 Skill（⌘R）\"))"
@@ -1041,7 +1045,7 @@
  },
  "安装": {
   "where": [
-   "App.swift:286"
+   "App.swift:294"
   ],
   "code": [
    "HStack(spacing: 8) { Image(systemName: \"plus\").font(.system(size: 11, weight: .bold)); Text(L(\"安装\")) }"
@@ -1051,7 +1055,7 @@
  },
  "从 GitHub、文件夹或 zip 安装 Skill": {
   "where": [
-   "App.swift:289"
+   "App.swift:297"
   ],
   "code": [
    ".help(L(\"从 GitHub、文件夹或 zip 安装 Skill\"))"
@@ -1061,7 +1065,7 @@
  },
  "停用和移到回收站都可以撤销": {
   "where": [
-   "App.swift:305"
+   "App.swift:313"
   ],
   "code": [
    "Text(msg ?? L(\"停用和移到回收站都可以撤销\"))"
@@ -1071,7 +1075,7 @@
  },
  "撤销": {
   "where": [
-   "App.swift:310"
+   "App.swift:318"
   ],
   "code": [
    "Button { store.undoLast() } label: { HStack(spacing: 4) { Text(L(\"撤销\")); KeyHint(\"⌘Z\") } }.key(height: 24)"
@@ -1081,8 +1085,8 @@
  },
  "关闭": {
   "where": [
-   "App.swift:315",
-   "App.swift:315"
+   "App.swift:323",
+   "App.swift:323"
   ],
   "code": [
    ".key(height: 24, square: true).help(L(\"关闭\")).accessibilityLabel(L(\"关闭\"))",
@@ -1093,7 +1097,7 @@
  },
  "统计功能缺了文件，重新安装 Skill Mini 可以修好": {
   "where": [
-   "AppStore.swift:168"
+   "AppStore.swift:167"
   ],
   "code": [
    "guard let script else { fail(L(\"统计功能缺了文件，重新安装 Skill Mini 可以修好\")); return }"
@@ -1103,7 +1107,7 @@
  },
  "正在统计调用次数，要读一遍本机的对话记录，大约几分钟…": {
   "where": [
-   "AppStore.swift:170"
+   "AppStore.swift:169"
   ],
   "code": [
    "toast = L(\"正在统计调用次数，要读一遍本机的对话记录，大约几分钟…\")"
@@ -1113,7 +1117,7 @@
  },
  "调用次数已更新": {
   "where": [
-   "AppStore.swift:183"
+   "AppStore.swift:182"
   ],
   "code": [
    "if ok { self.loadUsage(); self.recompute(); self.toast = L(\"调用次数已更新\") }"
@@ -1123,7 +1127,7 @@
  },
  "没统计成功：这台电脑上找不到 python3": {
   "where": [
-   "AppStore.swift:184"
+   "AppStore.swift:183"
   ],
   "code": [
    "else { self.fail(L(\"没统计成功：这台电脑上找不到 python3\")) }"
@@ -1133,8 +1137,8 @@
  },
  "停用 %@ 个": {
   "where": [
-   "AppStore.swift:200",
-   "HealthView.swift:875"
+   "AppStore.swift:199",
+   "HealthView.swift:885"
   ],
   "code": [
    "case .disable: title = L(\"停用 %@ 个\", n)",
@@ -1145,7 +1149,7 @@
  },
  "启用 %@ 个": {
   "where": [
-   "AppStore.swift:201"
+   "AppStore.swift:200"
   ],
   "code": [
    "case .enable: title = L(\"启用 %@ 个\", n)"
@@ -1155,7 +1159,7 @@
  },
  "移走 %@ 个": {
   "where": [
-   "AppStore.swift:202"
+   "AppStore.swift:201"
   ],
   "code": [
    "case .move: title = L(\"移走 %@ 个\", n)"
@@ -1165,8 +1169,8 @@
  },
  "处理 %@ 个": {
   "where": [
-   "AppStore.swift:203",
-   "HealthView.swift:875"
+   "AppStore.swift:202",
+   "HealthView.swift:885"
   ],
   "code": [
    "case .handle: title = L(\"处理 %@ 个\", n)",
@@ -1177,7 +1181,7 @@
  },
  "没停用成功：%@": {
   "where": [
-   "AppStore.swift:211"
+   "AppStore.swift:210"
   ],
   "code": [
    "case .disable: fail(L(\"没停用成功：%@\", errors.first!))"
@@ -1187,7 +1191,7 @@
  },
  "没启用成功：%@": {
   "where": [
-   "AppStore.swift:212"
+   "AppStore.swift:211"
   ],
   "code": [
    "case .enable: fail(L(\"没启用成功：%@\", errors.first!))"
@@ -1197,7 +1201,7 @@
  },
  "没移走成功：%@": {
   "where": [
-   "AppStore.swift:213"
+   "AppStore.swift:212"
   ],
   "code": [
    "case .move: fail(L(\"没移走成功：%@\", errors.first!))"
@@ -1207,7 +1211,7 @@
  },
  "没处理成功：%@": {
   "where": [
-   "AppStore.swift:214"
+   "AppStore.swift:213"
   ],
   "code": [
    "case .handle: fail(L(\"没处理成功：%@\", errors.first!))"
@@ -1217,7 +1221,7 @@
  },
  "完成 %@ 个，%@ 个没成功：%@": {
   "where": [
-   "AppStore.swift:217"
+   "AppStore.swift:216"
   ],
   "code": [
    "fail(L(\"完成 %@ 个，%@ 个没成功：%@\", batch.ops.count, errors.count, errors.first!))"
@@ -1227,7 +1231,7 @@
  },
  "已停用「%@」。新开对话后生效": {
   "where": [
-   "AppStore.swift:223"
+   "AppStore.swift:222"
   ],
   "code": [
    "perform(.disable, items, done: items.count == 1 ? L(\"已停用「%@」。新开对话后生效\", items[0].name) : L(\"已停用 %@ 个。新开对话后生效\", items.count)) { try $0.disable($1) }"
@@ -1237,8 +1241,8 @@
  },
  "已停用 %@ 个。新开对话后生效": {
   "where": [
-   "AppStore.swift:223",
-   "HealthView.swift:899"
+   "AppStore.swift:222",
+   "HealthView.swift:909"
   ],
   "code": [
    "perform(.disable, items, done: items.count == 1 ? L(\"已停用「%@」。新开对话后生效\", items[0].name) : L(\"已停用 %@ 个。新开对话后生效\", items.count)) { try $0.disable($1) }",
@@ -1249,7 +1253,7 @@
  },
  "已启用「%@」。新开对话后生效": {
   "where": [
-   "AppStore.swift:226"
+   "AppStore.swift:225"
   ],
   "code": [
    "perform(.enable, items, done: items.count == 1 ? L(\"已启用「%@」。新开对话后生效\", items[0].name) : L(\"已启用 %@ 个。新开对话后生效\", items.count)) { try $0.enable($1) }"
@@ -1259,7 +1263,7 @@
  },
  "已启用 %@ 个。新开对话后生效": {
   "where": [
-   "AppStore.swift:226"
+   "AppStore.swift:225"
   ],
   "code": [
    "perform(.enable, items, done: items.count == 1 ? L(\"已启用「%@」。新开对话后生效\", items[0].name) : L(\"已启用 %@ 个。新开对话后生效\", items.count)) { try $0.enable($1) }"
@@ -1269,7 +1273,7 @@
  },
  "已把「%@」移到回收站，30 天内可以恢复": {
   "where": [
-   "AppStore.swift:229"
+   "AppStore.swift:228"
   ],
   "code": [
    "perform(.move, items, done: items.count == 1 ? L(\"已把「%@」移到回收站，30 天内可以恢复\", items[0].name)"
@@ -1279,8 +1283,8 @@
  },
  "已把 %@ 个 Skill 移到回收站，30 天内可以恢复": {
   "where": [
-   "AppStore.swift:230",
-   "HealthView.swift:900"
+   "AppStore.swift:229",
+   "HealthView.swift:910"
   ],
   "code": [
    ": L(\"已把 %@ 个 Skill 移到回收站，30 天内可以恢复\", items.count)) { try $0.delete($1) }",
@@ -1291,7 +1295,7 @@
  },
  "已撤销，%@ 个 Skill 恢复原样": {
   "where": [
-   "AppStore.swift:244"
+   "AppStore.swift:243"
   ],
   "code": [
    "do { try actions.undo(b); toast = L(\"已撤销，%@ 个 Skill 恢复原样\", b.ops.count) }"
@@ -1301,8 +1305,8 @@
  },
  "已恢复「%@」": {
   "where": [
-   "AppStore.swift:253",
-   "AppStore.swift:254"
+   "AppStore.swift:252",
+   "AppStore.swift:253"
   ],
   "code": [
    "lastBatch = actions.record(title: L(\"已恢复「%@」\", t.meta.name), ops: [op])",
@@ -1313,7 +1317,7 @@
  },
  "已彻底删除「%@」": {
   "where": [
-   "AppStore.swift:260"
+   "AppStore.swift:259"
   ],
   "code": [
    "do { try actions.purge(t); toast = L(\"已彻底删除「%@」\", t.meta.name) } catch { fail(error.localizedDescription) }"
@@ -1323,7 +1327,7 @@
  },
  "已忽略「%@」的 %@ 条建议。清单底部可以恢复": {
   "where": [
-   "AppStore.swift:272"
+   "AppStore.swift:271"
   ],
   "code": [
    "toast = L(\"已忽略「%@」的 %@ 条建议。清单底部可以恢复\", k.label, list.count)"
@@ -1333,8 +1337,8 @@
  },
  "已恢复 %@ 个": {
   "where": [
-   "AppStore.swift:278",
-   "AppStore.swift:279"
+   "AppStore.swift:277",
+   "AppStore.swift:278"
   ],
   "code": [
    "if !ops.isEmpty { lastBatch = actions.record(title: L(\"已恢复 %@ 个\", ops.count), ops: ops) }",
@@ -1345,7 +1349,7 @@
  },
  "恢复了 %@ 个，%@ 个没成功": {
   "where": [
-   "AppStore.swift:279"
+   "AppStore.swift:278"
   ],
   "code": [
    "if errs == 0 { toast = L(\"已恢复 %@ 个\", ops.count) } else { fail(L(\"恢复了 %@ 个，%@ 个没成功\", ops.count, errs)) }"
@@ -1420,7 +1424,7 @@
  "互相重复": {
   "where": [
    "HealthView.swift:38",
-   "HealthView.swift:525",
+   "HealthView.swift:535",
    "HealthCheck.swift:15"
   ],
   "code": [
@@ -1434,8 +1438,8 @@
   "where": [
    "HealthView.swift:39",
    "HealthView.swift:388",
-   "HealthView.swift:434",
-   "HealthView.swift:525",
+   "HealthView.swift:444",
+   "HealthView.swift:535",
    "HealthCheck.swift:16"
   ],
   "code": [
@@ -1448,7 +1452,7 @@
  "建议保留": {
   "where": [
    "HealthView.swift:40",
-   "HealthView.swift:780",
+   "HealthView.swift:790",
    "HealthCheck.swift:17"
   ],
   "code": [
@@ -1523,7 +1527,7 @@
  "调用排行": {
   "where": [
    "HealthView.swift:74",
-   "HealthView.swift:600"
+   "HealthView.swift:610"
   ],
   "code": [
    "HStack(spacing: 8) { Image(systemName: \"chart.bar.fill\").font(.system(size: 10)); Text(L(\"调用排行\")) }",
@@ -1916,7 +1920,7 @@
  },
  "%@：扣 %@ 分（满 %@）": {
   "where": [
-   "HealthView.swift:405"
+   "HealthView.swift:406"
   ],
   "code": [
    "Text(L(\"%@：扣 %@ 分（满 %@）\", g.0, g.1, g.2)).font(T.ui(13, .semibold))"
@@ -1926,7 +1930,7 @@
  },
  "%@扣 %@ 分，满分 %@": {
   "where": [
-   "HealthView.swift:410"
+   "HealthView.swift:411"
   ],
   "code": [
    ".accessibilityLabel(L(\"%@扣 %@ 分，满分 %@\", g.0, g.1, g.2))"
@@ -1936,7 +1940,7 @@
  },
  "%@ 用了 %@%%": {
   "where": [
-   "HealthView.swift:417"
+   "HealthView.swift:427"
   ],
   "code": [
    "L(\"%@ 用了 %@%%\", b.tool.label, Int((Double(b.usedChars) / Double(max(b.budgetChars, 1)) * 100).rounded()))"
@@ -1946,7 +1950,7 @@
  },
  "用量不超额度不扣；超出部分按比例扣，超出一倍扣满 55 分。两个工具都装了的取平均。": {
   "where": [
-   "HealthView.swift:419"
+   "HealthView.swift:429"
   ],
   "code": [
    "return L(\"用量不超额度不扣；超出部分按比例扣，超出一倍扣满 55 分。两个工具都装了的取平均。\") + (parts.isEmpty ? \"\" : L(\"现在 %@。\", parts.joined(separator: L(\"，\"))))"
@@ -1956,7 +1960,7 @@
  },
  "现在 %@。": {
   "where": [
-   "HealthView.swift:419"
+   "HealthView.swift:429"
   ],
   "code": [
    "return L(\"用量不超额度不扣；超出部分按比例扣，超出一倍扣满 55 分。两个工具都装了的取平均。\") + (parts.isEmpty ? \"\" : L(\"现在 %@。\", parts.joined(separator: L(\"，\"))))"
@@ -1966,8 +1970,8 @@
  },
  "，": {
   "where": [
-   "HealthView.swift:419",
-   "HealthView.swift:653"
+   "HealthView.swift:429",
+   "HealthView.swift:663"
   ],
   "code": [
    "return L(\"用量不超额度不扣；超出部分按比例扣，超出一倍扣满 55 分。两个工具都装了的取平均。\") + (parts.isEmpty ? \"\" : L(\"现在 %@。\", parts.joined(separator: L(\"，\"))))",
@@ -1978,7 +1982,7 @@
  },
  "AI 看得全": {
   "where": [
-   "HealthView.swift:431"
+   "HealthView.swift:441"
   ],
   "code": [
    "case .ok: return L(\"AI 看得全\")"
@@ -1988,7 +1992,7 @@
  },
  "描述被挤掉了，AI 不一定想得起它": {
   "where": [
-   "HealthView.swift:432"
+   "HealthView.swift:442"
   ],
   "code": [
    "case .out: return L(\"描述被挤掉了，AI 不一定想得起它\")"
@@ -1998,7 +2002,7 @@
  },
  "和别的 Skill 互相重复": {
   "where": [
-   "HealthView.swift:433"
+   "HealthView.swift:443"
   ],
   "code": [
    "case .dup: return L(\"和别的 Skill 互相重复\")"
@@ -2008,7 +2012,7 @@
  },
  "额度到这里用完，后面的被挤掉": {
   "where": [
-   "HealthView.swift:436"
+   "HealthView.swift:446"
   ],
   "code": [
    "case .cut: return L(\"额度到这里用完，后面的被挤掉\")"
@@ -2018,7 +2022,7 @@
  },
  "AI 看得到的 Skill": {
   "where": [
-   "HealthView.swift:471"
+   "HealthView.swift:481"
   ],
   "code": [
    "MonoLabel(L(\"AI 看得到的 Skill\"), color: T.lcdDim)"
@@ -2028,7 +2032,7 @@
  },
  "还没有 Skill": {
   "where": [
-   "HealthView.swift:473"
+   "HealthView.swift:483"
   ],
   "code": [
    "Text(store.scanning ? L(\"正在扫描…\") : L(\"还没有 Skill\")).font(T.ui(13)).foregroundStyle(T.lcdDim).padding(.top, 12)"
@@ -2038,7 +2042,7 @@
  },
  "%@ 个 · 用了 %@ / %@": {
   "where": [
-   "HealthView.swift:510"
+   "HealthView.swift:520"
   ],
   "code": [
    "Text(narrow ? \"\\(pct)%\" : L(\"%@ 个 · 用了 %@ / %@\", b.activeCount, Fmt.k(b.usedChars), Fmt.k(b.budgetChars)))"
@@ -2048,7 +2052,7 @@
  },
  "%@ 个被挤掉": {
   "where": [
-   "HealthView.swift:513"
+   "HealthView.swift:523"
   ],
   "code": [
    "Text(L(\"%@ 个被挤掉\", out)).font(T.ui(10, .bold)).foregroundStyle(T.red)"
@@ -2058,7 +2062,7 @@
  },
  "还有 %@%% 空位": {
   "where": [
-   "HealthView.swift:515"
+   "HealthView.swift:525"
   ],
   "code": [
    "Text(L(\"还有 %@%% 空位\", 100 - pct)).font(T.ui(10, .medium)).foregroundStyle(T.lcdDim)"
@@ -2068,7 +2072,7 @@
  },
  "%@：启用 %@ 个，清单用了 %@ / 约 %@ 字符（%@%%）。%@。额度是估算值。": {
   "where": [
-   "HealthView.swift:519"
+   "HealthView.swift:529"
   ],
   "code": [
    ".help(L(\"%@：启用 %@ 个，清单用了 %@ / 约 %@ 字符（%@%%）。%@。额度是估算值。\", b.tool.label, b.activeCount, b.usedChars.formatted(), b.budgetChars.formatted(), pct, b.budgetNote))"
@@ -2078,7 +2082,7 @@
  },
  "%@ 清单额度用了 %@%%，%@ 个被挤掉": {
   "where": [
-   "HealthView.swift:521"
+   "HealthView.swift:531"
   ],
   "code": [
    ".accessibilityLabel(L(\"%@ 清单额度用了 %@%%，%@ 个被挤掉\", b.tool.label, pct, out))"
@@ -2088,7 +2092,7 @@
  },
  "看得全": {
   "where": [
-   "HealthView.swift:525"
+   "HealthView.swift:535"
   ],
   "code": [
    "let items: [(Lamp.Kind, String)] = [(.ok, L(\"看得全\")), (.out, L(\"被挤掉\")), (.dup, L(\"互相重复\")), (.long, L(\"描述太长\")), (.off, L(\"已停用\"))]"
@@ -2098,7 +2102,7 @@
  },
  "被挤掉": {
   "where": [
-   "HealthView.swift:525"
+   "HealthView.swift:535"
   ],
   "code": [
    "let items: [(Lamp.Kind, String)] = [(.ok, L(\"看得全\")), (.out, L(\"被挤掉\")), (.dup, L(\"互相重复\")), (.long, L(\"描述太长\")), (.off, L(\"已停用\"))]"
@@ -2108,7 +2112,7 @@
  },
  "%@：%@。点一下查看": {
   "where": [
-   "HealthView.swift:580"
+   "HealthView.swift:590"
   ],
   "code": [
    ".help(L(\"%@：%@。点一下查看\", lamp.name, lamp.say))"
@@ -2118,7 +2122,7 @@
  },
  "90 天": {
   "where": [
-   "HealthView.swift:602",
+   "HealthView.swift:612",
    "Theme.swift:258"
   ],
   "code": [
@@ -2130,7 +2134,7 @@
  },
  "还没统计调用次数": {
   "where": [
-   "HealthView.swift:610"
+   "HealthView.swift:620"
   ],
   "code": [
    "Text(store.usageGeneratedAt == nil ? L(\"还没统计调用次数\") : L(\"近 90 天没有调用记录\"))"
@@ -2140,7 +2144,7 @@
  },
  "近 90 天没有调用记录": {
   "where": [
-   "HealthView.swift:610"
+   "HealthView.swift:620"
   ],
   "code": [
    "Text(store.usageGeneratedAt == nil ? L(\"还没统计调用次数\") : L(\"近 90 天没有调用记录\"))"
@@ -2150,7 +2154,7 @@
  },
  "第 %@ 名 %@，%@ 次": {
   "where": [
-   "HealthView.swift:627"
+   "HealthView.swift:637"
   ],
   "code": [
    ".accessibilityLabel(L(\"第 %@ 名 %@，%@ 次\", i + 1, r.0, r.1))"
@@ -2160,7 +2164,7 @@
  },
  "%@ 个有记录": {
   "where": [
-   "HealthView.swift:633"
+   "HealthView.swift:643"
   ],
   "code": [
    "Text(L(\"%@ 个有记录\", recorded)).font(T.mono(10, .medium)).foregroundStyle(T.ink3)"
@@ -2170,7 +2174,7 @@
  },
  "统计中…": {
   "where": [
-   "HealthView.swift:635"
+   "HealthView.swift:645"
   ],
   "code": [
    "Button(store.countingUsage ? L(\"统计中…\") : L(\"重新统计\")) { store.recountUsage() }"
@@ -2180,7 +2184,7 @@
  },
  "重新统计": {
   "where": [
-   "HealthView.swift:635"
+   "HealthView.swift:645"
   ],
   "code": [
    "Button(store.countingUsage ? L(\"统计中…\") : L(\"重新统计\")) { store.recountUsage() }"
@@ -2190,7 +2194,7 @@
  },
  "共 %@ 次": {
   "where": [
-   "HealthView.swift:638"
+   "HealthView.swift:648"
   ],
   "code": [
    "Text(L(\"共 %@ 次\", sum.formatted(), sum)).font(T.mono(10, .medium)).foregroundStyle(T.ink3)"
@@ -2200,7 +2204,7 @@
  },
  "%@ 记录最早到 %@": {
   "where": [
-   "HealthView.swift:653"
+   "HealthView.swift:663"
   ],
   "code": [
    "let since = Tool.allCases.compactMap { t in store.earliestLog[t].map { L(\"%@ 记录最早到 %@\", t.label, Fmt.day($0)) } }.joined(separator: L(\"，\"))"
@@ -2210,7 +2214,7 @@
  },
  "调用次数统计于 %@。%@；更早的记录已被清理，统计不到，实际次数可能更多。": {
   "where": [
-   "HealthView.swift:654"
+   "HealthView.swift:664"
   ],
   "code": [
    "s = L(\"调用次数统计于 %@。%@；更早的记录已被清理，统计不到，实际次数可能更多。\", Fmt.day(g), since)"
@@ -2220,7 +2224,7 @@
  },
  "还没统计调用次数。": {
   "where": [
-   "HealthView.swift:655"
+   "HealthView.swift:665"
   ],
   "code": [
    "} else { s = L(\"还没统计调用次数。\") }"
@@ -2230,7 +2234,7 @@
  },
  "Claude 按真正调用 Skill 工具的次数算；Codex 没有专门的调用记录，按 AI 读取 SKILL.md 的次数算，一些插件会在每轮自动读取，次数会偏高。只读本机记录，不上传。": {
   "where": [
-   "HealthView.swift:656"
+   "HealthView.swift:666"
   ],
   "code": [
    "return s + L(\"Claude 按真正调用 Skill 工具的次数算；Codex 没有专门的调用记录，按 AI 读取 SKILL.md 的次数算，一些插件会在每轮自动读取，次数会偏高。只读本机记录，不上传。\")"
@@ -2240,7 +2244,7 @@
  },
  "建议%@": {
   "where": [
-   "HealthView.swift:780"
+   "HealthView.swift:790"
   ],
   "code": [
    "Text(keep ? L(\"建议保留\") : L(\"建议%@\", f.action.label)).font(T.ui(11, .medium)).foregroundStyle(keep ? T.ink : T.ink3)"
@@ -2250,8 +2254,8 @@
  },
  "查看详情": {
   "where": [
-   "HealthView.swift:782",
-   "HealthView.swift:800"
+   "HealthView.swift:792",
+   "HealthView.swift:810"
   ],
   "code": [
    "Button(L(\"查看详情\")) { store.show(s.id) }.key(height: 24)",
@@ -2262,7 +2266,7 @@
  },
  "把其余 %@ 个移到回收站…": {
   "where": [
-   "HealthView.swift:793"
+   "HealthView.swift:803"
   ],
   "code": [
    "HStack(spacing: 8) { LED(color: T.red); Text(f.targets.count > 1 ? L(\"把其余 %@ 个移到回收站…\", f.targets.count) : L(\"移到回收站…\")) }"
@@ -2272,7 +2276,7 @@
  },
  "停用其余 %@ 个": {
   "where": [
-   "HealthView.swift:796"
+   "HealthView.swift:806"
   ],
   "code": [
    "Button(L(\"停用其余 %@ 个\", f.targets.count)) { store.apply(.disable, ids: f.targets) }.key(.dark)"
@@ -2282,7 +2286,7 @@
  },
  "忽略这条": {
   "where": [
-   "HealthView.swift:803"
+   "HealthView.swift:813"
   ],
   "code": [
    "if f.kind != .keep { Button(L(\"忽略这条\")) { store.ignore(f) }.key().help(L(\"以后不再提示这条\")) }"
@@ -2292,7 +2296,7 @@
  },
  "以后不再提示这条": {
   "where": [
-   "HealthView.swift:803"
+   "HealthView.swift:813"
   ],
   "code": [
    "if f.kind != .keep { Button(L(\"忽略这条\")) { store.ignore(f) }.key().help(L(\"以后不再提示这条\")) }"
@@ -2302,7 +2306,7 @@
  },
  "每组留哪个，其余怎么处理？": {
   "where": [
-   "HealthView.swift:838"
+   "HealthView.swift:848"
   ],
   "code": [
    "Text(kind == .duplicate ? L(\"每组留哪个，其余怎么处理？\") : L(\"要停用哪些？\")).font(T.ui(17, .bold)).foregroundStyle(T.ink)"
@@ -2312,7 +2316,7 @@
  },
  "要停用哪些？": {
   "where": [
-   "HealthView.swift:838"
+   "HealthView.swift:848"
   ],
   "code": [
    "Text(kind == .duplicate ? L(\"每组留哪个，其余怎么处理？\") : L(\"要停用哪些？\")).font(T.ui(17, .bold)).foregroundStyle(T.ink)"
@@ -2322,7 +2326,7 @@
  },
  "勾选的会被停用，文件不动。快捷方式失效的会移到回收站，30 天内可以恢复。做完可以按 ⌘Z 撤销。": {
   "where": [
-   "HealthView.swift:839"
+   "HealthView.swift:849"
   ],
   "code": [
    "Text(L(\"勾选的会被停用，文件不动。快捷方式失效的会移到回收站，30 天内可以恢复。做完可以按 ⌘Z 撤销。\"))"
@@ -2332,7 +2336,7 @@
  },
  "全选": {
   "where": [
-   "HealthView.swift:842"
+   "HealthView.swift:852"
   ],
   "code": [
    "Button(L(\"全选\")) { picked = Set(rows.map(\\.id)) }.key(height: 24)"
@@ -2342,7 +2346,7 @@
  },
  "全不选": {
   "where": [
-   "HealthView.swift:843"
+   "HealthView.swift:853"
   ],
   "code": [
    "Button(L(\"全不选\")) { picked = [] }.key(height: 24)"
@@ -2352,7 +2356,7 @@
  },
  "已选 %@ / %@": {
   "where": [
-   "HealthView.swift:845",
+   "HealthView.swift:855",
    "TrashAndInstall.swift:166"
   ],
   "code": [
@@ -2364,7 +2368,7 @@
  },
  "其中有要移到回收站的": {
   "where": [
-   "HealthView.swift:888"
+   "HealthView.swift:898"
   ],
   "code": [
    ".alert(L(\"其中有要移到回收站的\"), isPresented: $confirm) {"
@@ -2374,7 +2378,7 @@
  },
  "它们会放进回收站，30 天内可以恢复；其余勾选的只是停用。": {
   "where": [
-   "HealthView.swift:891"
+   "HealthView.swift:901"
   ],
   "code": [
    "} message: { Text(L(\"它们会放进回收站，30 天内可以恢复；其余勾选的只是停用。\")) }"
@@ -2384,13 +2388,349 @@
  },
  "已停用 %@ 个，%@ 个移到回收站。新开对话后生效": {
   "where": [
-   "HealthView.swift:901"
+   "HealthView.swift:911"
   ],
   "code": [
    ": L(\"已停用 %@ 个，%@ 个移到回收站。新开对话后生效\", items.count - moved, moved))"
   ],
   "kind": "text",
   "note": "正文：可以换行，长度适中"
+ },
+ "通用": {
+  "where": [
+   "SettingsView.swift:15"
+  ],
+  "code": [
+   "GeneralPane().tabItem { Label(L(\"通用\"), systemImage: \"gearshape\") }.tag(SettingsTab.general.rawValue)"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "关于": {
+  "where": [
+   "SettingsView.swift:16"
+  ],
+  "code": [
+   "AboutPane().tabItem { Label(L(\"关于\"), systemImage: \"info.circle\") }.tag(SettingsTab.about.rawValue)"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "换语言后界面马上切换；系统菜单要重新打开 App 才会跟着换。": {
+  "where": [
+   "SettingsView.swift:61"
+  ],
+  "code": [
+   "SettingRow(title: L(\"语言\"), note: L(\"换语言后界面马上切换；系统菜单要重新打开 App 才会跟着换。\")) {"
+  ],
+  "kind": "label",
+  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
+ },
+ "自动检查更新": {
+  "where": [
+   "SettingsView.swift:71",
+   "SettingsView.swift:74",
+   "SettingsView.swift:187",
+   "SettingsView.swift:189"
+  ],
+  "code": [
+   "SettingRow(title: L(\"自动检查更新\"), note: L(\"每天到 GitHub 看一次有没有新版本，有就提醒你，装不装由你决定。只发送版本号，不带任何个人数据。\")) {",
+   ".accessibilityLabel(L(\"自动检查更新\"))"
+  ],
+  "kind": "label",
+  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
+ },
+ "每天到 GitHub 看一次有没有新版本，有就提醒你，装不装由你决定。只发送版本号，不带任何个人数据。": {
+  "where": [
+   "SettingsView.swift:71"
+  ],
+  "code": [
+   "SettingRow(title: L(\"自动检查更新\"), note: L(\"每天到 GitHub 看一次有没有新版本，有就提醒你，装不装由你决定。只发送版本号，不带任何个人数据。\")) {"
+  ],
+  "kind": "label",
+  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
+ },
+ "当前版本 %@": {
+  "where": [
+   "SettingsView.swift:77"
+  ],
+  "code": [
+   "SettingRow(title: L(\"当前版本 %@\", AppVersion.short),"
+  ],
+  "kind": "label",
+  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
+ },
+ "这是自己从源码构建的版本，不会自动更新。点「检查更新」会打开下载页。": {
+  "where": [
+   "SettingsView.swift:78"
+  ],
+  "code": [
+   "note: updater.configured ? nil : L(\"这是自己从源码构建的版本，不会自动更新。点「检查更新」会打开下载页。\")) {"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "检查更新…": {
+  "where": [
+   "SettingsView.swift:79",
+   "SettingsView.swift:236"
+  ],
+  "code": [
+   "Button(L(\"检查更新…\")) { updater.checkNow() }.key()",
+   "Button(L(\"检查更新…\")) { Updater.shared.checkNow() }"
+  ],
+  "kind": "button",
+  "note": "按钮：动词开头，英文尽量 ≤ 24 字符"
+ },
+ "隐私": {
+  "where": [
+   "SettingsView.swift:84"
+  ],
+  "code": [
+   "SettingRow(title: L(\"隐私\"), note: L(\"只在本机运行，不上传你的 Skill 和对话记录。\")) {"
+  ],
+  "kind": "label",
+  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
+ },
+ "只在本机运行，不上传你的 Skill 和对话记录。": {
+  "where": [
+   "SettingsView.swift:84"
+  ],
+  "code": [
+   "SettingRow(title: L(\"隐私\"), note: L(\"只在本机运行，不上传你的 Skill 和对话记录。\")) {"
+  ],
+  "kind": "label",
+  "note": "短标签/按键文字：越短越好，英文尽量 ≤ 16 字符，可以意译缩短"
+ },
+ "查看隐私说明": {
+  "where": [
+   "SettingsView.swift:85"
+  ],
+  "code": [
+   "Button(L(\"查看隐私说明\")) { showPrivacy = true }.key()"
+  ],
+  "kind": "button",
+  "note": "按钮：动词开头，英文尽量 ≤ 24 字符"
+ },
+ "版本 %@（%@）": {
+  "where": [
+   "SettingsView.swift:104"
+  ],
+  "code": [
+   "Text(L(\"版本 %@（%@）\", AppVersion.short, AppVersion.build)).font(T.mono(11, .medium)).foregroundStyle(T.ink3)"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "管理和体检 Claude Code、Codex 的 Skill。免费、开源，数据只在本机。": {
+  "where": [
+   "SettingsView.swift:105"
+  ],
+  "code": [
+   "Text(L(\"管理和体检 Claude Code、Codex 的 Skill。免费、开源，数据只在本机。\"))"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "官网": {
+  "where": [
+   "SettingsView.swift:111"
+  ],
+  "code": [
+   "link(L(\"官网\"), \"ai798lab.com/tools/skillmini\", Links.site, \"globe\")"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "更新日志": {
+  "where": [
+   "SettingsView.swift:115"
+  ],
+  "code": [
+   "link(L(\"更新日志\"), \"CHANGELOG.md\", Links.changelog, \"list.bullet.rectangle\")"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "反馈问题或建议": {
+  "where": [
+   "SettingsView.swift:117"
+  ],
+  "code": [
+   "link(L(\"反馈问题或建议\"), \"GitHub Issues\", Links.issues, \"bubble.left\")"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "以 MIT 许可证开源": {
+  "where": [
+   "SettingsView.swift:120"
+  ],
+  "code": [
+   "Text(L(\"以 MIT 许可证开源\")).foregroundStyle(T.ink3)"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "查看许可证": {
+  "where": [
+   "SettingsView.swift:121"
+  ],
+  "code": [
+   "Button(L(\"查看许可证\")) { NSWorkspace.shared.open(Links.license) }.buttonStyle(.link)"
+  ],
+  "kind": "button",
+  "note": "按钮：动词开头，英文尽量 ≤ 24 字符"
+ },
+ "开始之前，先说清楚 Skill Mini 会做什么": {
+  "where": [
+   "SettingsView.swift:164"
+  ],
+  "code": [
+   "Text(firstRun ? L(\"开始之前，先说清楚 Skill Mini 会做什么\") : L(\"隐私说明\"))"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "隐私说明": {
+  "where": [
+   "SettingsView.swift:164"
+  ],
+  "code": [
+   "Text(firstRun ? L(\"开始之前，先说清楚 Skill Mini 会做什么\") : L(\"隐私说明\"))"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "它只在你的电脑上运行，没有账号，也没有任何统计。": {
+  "where": [
+   "SettingsView.swift:166"
+  ],
+  "code": [
+   "Text(L(\"它只在你的电脑上运行，没有账号，也没有任何统计。\"))"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "会读这些位置": {
+  "where": [
+   "SettingsView.swift:172"
+  ],
+  "code": [
+   "point(1, L(\"会读这些位置\"),"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "~/.claude、~/.codex、~/.agents 里的 Skill 和开关设置，插件和项目里的 Skill 文件夹，以及本机的对话记录。对话记录只用来数每个 Skill 被调用了几次，不保存对话内容。": {
+  "where": [
+   "SettingsView.swift:173"
+  ],
+  "code": [
+   "L(\"~/.claude、~/.codex、~/.agents 里的 Skill 和开关设置，插件和项目里的 Skill 文件夹，以及本机的对话记录。对话记录只用来数每个 Skill 被调用了几次，不保存对话内容。\"))"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "数据不上传": {
+  "where": [
+   "SettingsView.swift:174"
+  ],
+  "code": [
+   "point(2, L(\"数据不上传\"),"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "你的 Skill 和对话记录不会离开这台电脑。只有两种情况会联网：从 GitHub 安装 Skill，和检查更新。": {
+  "where": [
+   "SettingsView.swift:175"
+  ],
+  "code": [
+   "L(\"你的 Skill 和对话记录不会离开这台电脑。只有两种情况会联网：从 GitHub 安装 Skill，和检查更新。\"))"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "删除先进回收站": {
+  "where": [
+   "SettingsView.swift:176"
+  ],
+  "code": [
+   "point(3, L(\"删除先进回收站\"),"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "移走的 Skill 先放进 Skill Mini 自己的回收站，30 天内都能恢复。": {
+  "where": [
+   "SettingsView.swift:177"
+  ],
+  "code": [
+   "L(\"移走的 Skill 先放进 Skill Mini 自己的回收站，30 天内都能恢复。\"))"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "操作可以撤销": {
+  "where": [
+   "SettingsView.swift:178"
+  ],
+  "code": [
+   "point(4, L(\"操作可以撤销\"),"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "停用、启用、移走都能按 ⌘Z 撤销。改设置文件之前会先备份一份。": {
+  "where": [
+   "SettingsView.swift:179"
+  ],
+  "code": [
+   "L(\"停用、启用、移走都能按 ⌘Z 撤销。改设置文件之前会先备份一份。\"))"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "每天到 GitHub 看一次有没有新版本，以后可以在设置里改。": {
+  "where": [
+   "SettingsView.swift:190"
+  ],
+  "code": [
+   "Text(L(\"每天到 GitHub 看一次有没有新版本，以后可以在设置里改。\"))"
+  ],
+  "kind": "text",
+  "note": "正文：可以换行，长度适中"
+ },
+ "知道了，开始使用": {
+  "where": [
+   "SettingsView.swift:199"
+  ],
+  "code": [
+   "Button(firstRun ? L(\"知道了，开始使用\") : L(\"好的\")) {"
+  ],
+  "kind": "button",
+  "note": "按钮：动词开头，英文尽量 ≤ 24 字符"
+ },
+ "好的": {
+  "where": [
+   "SettingsView.swift:199"
+  ],
+  "code": [
+   "Button(firstRun ? L(\"知道了，开始使用\") : L(\"好的\")) {"
+  ],
+  "kind": "button",
+  "note": "按钮：动词开头，英文尽量 ≤ 24 字符"
+ },
+ "关于 Skill Mini": {
+  "where": [
+   "SettingsView.swift:231"
+  ],
+  "code": [
+   "Button(L(\"关于 Skill Mini\")) {"
+  ],
+  "kind": "button",
+  "note": "按钮：动词开头，英文尽量 ≤ 24 字符"
  },
  "近 90 天调用 %@ 次": {
   "where": [

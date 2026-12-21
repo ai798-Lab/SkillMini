@@ -75,7 +75,7 @@ open --env SKILLMINI_HOME=/tmp/skillmini-sandbox "dist/Skill Mini.app"
 
 ## 隐私
 
-不用注册，没有统计，没有遥测。唯一的联网是从 GitHub 安装 skill 时的 `git clone`。详见 [PRIVACY.md](PRIVACY.md)（英文）。
+不用注册，没有统计，没有遥测。只在两种情况下联网：从 GitHub 安装 skill 时的 `git clone`，以及检查更新（可在设置里关掉）。详见 [PRIVACY.md](PRIVACY.md)（英文）。
 
 ## 许可证
 

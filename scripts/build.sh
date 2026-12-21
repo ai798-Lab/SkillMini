@@ -3,9 +3,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="${1:-0.1.0}"
+[[ "$VERSION" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || { print -u2 "版本号要三段数字，如 0.2.0"; exit 2; }
+# 构建号由版本号算出：主×10000 + 次×100 + 补丁（0.2.0 → 200，0.10.3 → 1003）。
+# 版本号只增不减，构建号就跟着递增，Sparkle 靠它判断有没有新版。次版本号和补丁号都要小于 100。
+parts=(${(s:.:)VERSION})
+(( parts[2] < 100 && parts[3] < 100 )) || { print -u2 "次版本号和补丁号都要小于 100"; exit 2; }
+BUILD=$(( parts[1] * 10000 + parts[2] * 100 + parts[3] ))
+# 自动更新：更新源是 GitHub Release 最新版附带的 appcast.xml；公钥在 Config/，私钥只在发版人的钥匙串里
+FEED_URL="https://github.com/ai798-Lab/SkillMini/releases/latest/download/appcast.xml"
+SPARKLE_KEY="$(tr -d '[:space:]' < Config/SparklePublicKey.txt 2>/dev/null || true)"
+SPARKLE_FW=".build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
 APP="dist/Skill Mini.app"
 swift build -c release
+[[ -d "$SPARKLE_FW" ]] || { print -u2 "找不到 Sparkle.framework，先运行 swift package resolve"; exit 1; }
 rm -rf "$APP"
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$SPARKLE_FW" "$APP/Contents/Frameworks/Sparkle.framework"   # ditto 保留框架里的符号链接
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/SkillMiniData/data" "$APP/Contents/Resources/SkillMiniData/tools"
 cp .build/release/SkillMini "$APP/Contents/MacOS/SkillMini"
 cp -R intros "$APP/Contents/Resources/SkillMiniData/intros"
@@ -32,13 +45,17 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleExecutable</key><string>SkillMini</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundleVersion</key><string>${BUILD}</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>NSAccentColorName</key><string>AccentColor</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>SUFeedURL</key><string>${FEED_URL}</string>
+  <key>SUPublicEDKey</key><string>${SPARKLE_KEY}</string>
+  <key>SUEnableAutomaticChecks</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>86400</integer>
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 </dict></plist>
 PLIST
 codesign --force --deep --sign - "$APP"
-echo "==> 已生成 $APP"
+echo "==> 已生成 $APP（版本 $VERSION，构建号 $BUILD）"

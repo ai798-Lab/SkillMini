@@ -18,6 +18,8 @@ struct SkillMiniApp: App {
         .defaultSize(width: 1280, height: 800)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            // 「关于」打开设置窗口的关于页；紧跟着放「检查更新…」
+            CommandGroup(replacing: .appInfo) { AboutMenuItem() }
             CommandMenu("Skill") {
                 Button(L("重新扫描")) { store.refresh(animated: true) }.keyboardShortcut("r")
                 Button(L("撤销上一步")) { store.undoLast() }.keyboardShortcut("z").disabled(store.lastBatch == nil)
@@ -33,6 +35,9 @@ struct SkillMiniApp: App {
                 }
             }
         }
+        Settings {
+            SettingsView().environmentObject(store)
+        }
     }
 }
 
@@ -40,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        _ = Updater.shared   // 启动 Sparkle（打开了自动检查就按计划在后台查）
         // 验收用：SKILLMINI_APPEARANCE=dark / light 强制深浅色
         switch ProcessInfo.processInfo.environment["SKILLMINI_APPEARANCE"] {
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
@@ -85,6 +91,7 @@ enum Dim {
 struct RootView: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.accessibilityReduceMotion) private var rm
+    @State private var showPrivacy = Privacy.needsShowing
 
     var body: some View {
         HStack(spacing: 0) {
@@ -109,6 +116,7 @@ struct RootView: View {
         .environment(\.locale, Loc.locale)
         .background(WindowSetup())
         .sheet(isPresented: $store.showInstall) { InstallSheet().environmentObject(store) }
+        .background(Color.clear.sheet(isPresented: $showPrivacy) { PrivacyView(firstRun: true) { showPrivacy = false } })
         .alert(pluginTitle, isPresented: Binding(get: { store.pendingPlugin != nil }, set: { if !$0 { store.pendingPlugin = nil } })) {
             Button(L("取消"), role: .cancel) { store.pendingPlugin = nil }
             Button(store.pendingPlugin?.isActive == true ? L("停用整个插件") : L("启用整个插件")) { store.confirmPluginToggle() }
@@ -176,7 +184,7 @@ struct Sidebar: View {
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 12) {
                 Grille()
-                Text(L("本机运行 · 不上传\nai798 Lab · v%@", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"))
+                Text(L("本机运行 · 不上传\nai798 Lab · v%@", AppVersion.short))
                     .font(T.mono(10, .medium)).tracking(T.trk(1)).lineSpacing(4).foregroundStyle(T.ink3)
             }
             .padding(.horizontal, 8)

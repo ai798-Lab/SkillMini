@@ -75,7 +75,7 @@ Set `SKILLMINI_DATA_DIR` to the repo folder while developing to see edits to `in
 
 ## Privacy
 
-No account, no analytics, no telemetry. The only network access is `git clone` when you install from GitHub. See [PRIVACY.md](PRIVACY.md).
+No account, no analytics, no telemetry. It only goes online to `git clone` skills you install from GitHub and to check for updates (can be turned off). See [PRIVACY.md](PRIVACY.md).
 
 ## License
 
