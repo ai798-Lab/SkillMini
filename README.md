@@ -22,6 +22,7 @@ The more skills you install, the more of the model's context their descriptions 
   - Plugin skills switch with their plugin (`enabledPlugins` / `[plugins."x"]`).
 - **Search settings**: optional deep search of Documents, Desktop, Downloads and iCloud Drive (off by default), your own folders, and a list of ignored locations with reasons.
 - **Delete** to Skill Mini's own recycle bin, restorable for 30 days. Symlinked skills only lose the link.
+- **Menu bar**: click the icon to find a skill and switch it on or off, or see your score and what to fix first. The app stays there when you close the window and opens at login; both can be turned off in Settings.
 - **Undo** after every action.
 - **Install** from a GitHub URL, a local folder, `.zip` or `.skill`. Before installing it checks for duplicates, description length and name clashes.
 - **16 languages**: English, 简体中文, 繁體中文, 日本語, 한국어, Español, Français, Deutsch, Italiano, Português (Brasil), Русский, Türkçe, العربية, ไทย, Tiếng Việt, Bahasa Indonesia.

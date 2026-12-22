@@ -6,9 +6,11 @@ import SkillMiniCore
 struct SkillMiniApp: App {
     @StateObject private var store = AppStore()
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    @AppStorage(MenuBar.showKey) private var menuBar = true
 
     var body: some Scene {
-        WindowGroup("Skill Mini") {
+        // 只有一个主窗口：从菜单栏再打开时回到同一个，不会越开越多
+        Window("Skill Mini", id: MenuBar.windowID) {
             RootView()
                 .environmentObject(store)
                 .frame(minWidth: 1040, minHeight: 680 - 66)   // 系统会再加上标题栏高度，窗口最小正好 1040×680
@@ -38,9 +40,17 @@ struct SkillMiniApp: App {
         Settings {
             SettingsView().environmentObject(store)
         }
+        MenuBarExtra(isInserted: $menuBar) {
+            MenuPopover().environmentObject(store)
+        } label: {
+            MenuBarLabel(store: store)
+        }
+        .menuBarExtraStyle(.window)
+        .onChange(of: menuBar) { _, on in MenuBar.shownChanged(on) }
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // 在窗口画出来之前就定好外观，免得先闪一下系统色
@@ -50,21 +60,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "light": Appearance.light.apply()
         default: Appearance.stored.apply()
         }
+        noteLoginLaunch()
     }
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.regular)
-        NSApp.activate(ignoringOtherApps: true)
+        noteLoginLaunch()
+        if MenuBar.quiet {
+            NSApp.setActivationPolicy(.accessory)
+        } else {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+        }
         _ = Updater.shared   // 启动 Sparkle（打开了自动检查就按计划在后台查）
+        // 老用户升级上来直接打开开机启动；新用户在隐私说明里看到开关，点「知道了」才生效
+        if !Privacy.needsShowing { LoginItem.shared.turnOnOnce() }
+        // 开了窗口就有 Dock 图标，窗口都关了就收起
+        let nc = NotificationCenter.default
+        for name in [NSWindow.didBecomeMainNotification, NSWindow.willCloseNotification] {
+            nc.addObserver(forName: name, object: nil, queue: .main) { _ in
+                DispatchQueue.main.async { MenuBar.syncDock() }
+            }
+        }
     }
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// 系统登录时自动启动的：只出现在菜单栏，不弹主窗口。验收用 SKILLMINI_LOGIN_LAUNCH=1 模拟
+    private func noteLoginLaunch() {
+        guard MenuBar.on else { return }
+        let e = NSAppleEventManager.shared().currentAppleEvent
+        if e?.eventID == kAEOpenApplication, e?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem { MenuBar.quiet = true }
+        if ProcessInfo.processInfo.environment["SKILLMINI_LOGIN_LAUNCH"] != nil { MenuBar.quiet = true }
+    }
+    /// 留在菜单栏时，关窗口不退出
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !MenuBar.on }
+    /// 已经在菜单栏里，又从「应用程序」点开一次：把主窗口打开
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { MenuBar.willOpenWindow() }
+        return true
+    }
 }
 
 /// 窗口骨架用系统的：只加一条空的统一工具栏，让红黄绿灯落在 52 高的标题栏正中
 private struct WindowSetup: NSViewRepresentable {
+    /// 开机自动启动时，窗口还没露面就藏起来
+    private final class Host: NSView {
+        override func viewWillMove(toWindow w: NSWindow?) {
+            super.viewWillMove(toWindow: w)
+            if MenuBar.quiet { w?.alphaValue = 0 }
+        }
+    }
     func makeNSView(context: Context) -> NSView {
-        let v = NSView()
+        let v = Host()
         DispatchQueue.main.async {
             guard let w = v.window else { return }
+            if MenuBar.quiet { w.close(); w.alphaValue = 1; return }
+            w.alphaValue = 1
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
             w.styleMask.insert(.fullSizeContentView)
@@ -123,7 +170,7 @@ struct RootView: View {
         .background(Color.clear.sheet(isPresented: $showPrivacy) { PrivacyView(firstRun: true) { showPrivacy = false } })
         // 自动更新要重启安装时，先收起所有弹窗（不然系统不让退出）
         .onReceive(NotificationCenter.default.publisher(for: .skillMiniCloseSheets)) { _ in
-            showPrivacy = false; store.showInstall = false; store.showIgnored = false; store.pendingDelete = []; store.pendingPlugin = nil
+            showPrivacy = false; store.showInstall = false; store.idleSheet = nil; store.showIgnored = false; store.pendingDelete = []; store.pendingPlugin = nil
         }
         .alert(pluginTitle, isPresented: Binding(get: { store.pendingPlugin != nil }, set: { if !$0 { store.pendingPlugin = nil } })) {
             Button(L("取消"), role: .cancel) { store.pendingPlugin = nil }

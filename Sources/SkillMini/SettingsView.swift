@@ -70,6 +70,8 @@ private struct GeneralPane: View {
     @ObservedObject private var updater = Updater.shared
     @State private var showPrivacy = false
     @AppStorage(Appearance.key) private var appearance = Appearance.system.rawValue
+    @AppStorage(MenuBar.showKey) private var menuBar = true
+    @ObservedObject private var login = LoginItem.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -96,6 +98,17 @@ private struct GeneralPane: View {
                 }
             }
             Group_ {
+                SettingRow(title: L("在菜单栏显示"), note: L("关掉后，关窗口就会退出 Skill Mini，也不再开机启动。")) {
+                    Toggle("", isOn: $menuBar).toggleStyle(SlideToggleStyle()).labelsHidden().accessibilityLabel(L("在菜单栏显示"))
+                }
+                T.line.frame(height: 1).padding(.horizontal, 16)
+                SettingRow(title: L("开机时启动"), note: login.failed ? L("没打开。请到「系统设置 → 通用 → 登录项」里允许 Skill Mini。") : L("只出现在菜单栏，不弹窗口。")) {
+                    if login.failed { Button(L("打开系统设置")) { login.openSystemSettings() }.key() }
+                    Toggle("", isOn: Binding(get: { login.isOn }, set: { login.set($0) })).toggleStyle(SlideToggleStyle()).labelsHidden()
+                        .disabled(!menuBar).accessibilityLabel(L("开机时启动"))
+                }
+            }
+            Group_ {
                 SettingRow(title: L("自动检查更新"), note: L("每天到 GitHub 看一次有没有新版本，有就提醒你，装不装由你决定。只发送版本号，不带任何个人数据。")) {
                     Toggle("", isOn: $updater.autoCheck).toggleStyle(SlideToggleStyle()).labelsHidden()
                         .disabled(!updater.configured)
@@ -119,6 +132,9 @@ private struct GeneralPane: View {
         .background(T.panel)
         .sheet(isPresented: $showPrivacy) { PrivacyView(firstRun: false) { showPrivacy = false } }
         .onReceive(NotificationCenter.default.publisher(for: .skillMiniCloseSheets)) { _ in showPrivacy = false }
+        // 可能刚在系统设置里改过登录项
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in login.refresh() }
+        .onAppear { login.refresh() }
     }
 }
 
@@ -186,6 +202,7 @@ struct PrivacyView: View {
     let firstRun: Bool
     let done: () -> Void
     @ObservedObject private var updater = Updater.shared
+    @State private var atLogin = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -223,10 +240,23 @@ struct PrivacyView: View {
                 .padding(.top, 16)
             }
 
+            if firstRun {
+                HStack(spacing: 12) {
+                    Toggle("", isOn: $atLogin).toggleStyle(SlideToggleStyle()).labelsHidden()
+                        .accessibilityLabel(L("开机时启动"))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("开机时启动")).font(T.ui(13, .medium)).foregroundStyle(T.ink)
+                        Text(L("只出现在菜单栏，不弹窗口。")).font(T.ui(11)).foregroundStyle(T.ink3).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.top, 12)
+            }
+
             HStack {
                 Spacer()
                 Button(firstRun ? L("知道了，开始使用") : L("好的")) {
                     UserDefaults.standard.set(true, forKey: Privacy.seenKey)
+                    if firstRun { LoginItem.shared.set(atLogin) }
                     done()
                 }
                 .key(.orange)

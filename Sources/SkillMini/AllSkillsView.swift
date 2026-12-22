@@ -26,9 +26,7 @@ struct AllSkillsView: View {
                 // 不搜索时按「我装的 / 工具自带」分；搜索时查全部，自带的排在后面
                 switch store.scope { case .own: return r.own; case .bundled: return !r.own; case .all: return true }
             }
-            let s = r.lead, card = store.intro(s)
-            return [s.name, s.description, card?.oneLiner ?? "", card?.problems.joined() ?? ""]
-                .contains { $0.localizedCaseInsensitiveContains(q) }
+            return store.matches(r, q)
         }
         switch sort {
         case .name: break       // 合并时已按名字排好

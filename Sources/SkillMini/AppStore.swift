@@ -68,6 +68,8 @@ final class AppStore: ObservableObject {
     /// 把「可以停用」一栏全部照做之后的预估总分
     @Published var projected = HealthScore()
     @Published var showInstall = false
+    /// 「没用过的」那一批的确认单（体检页和菜单栏弹层都能打开）
+    @Published var idleSheet: Priority?
     /// 等用户确认的动作（弹窗统一挂在 RootView 上）
     @Published var pendingPlugin: SkillItem?
     @Published var pendingDelete: [SkillItem] = []
@@ -209,6 +211,11 @@ final class AppStore: ObservableObject {
         }
         rowCache[f] = out
         return out
+    }
+    /// 搜索：名字、描述、简介卡里有这几个字就算
+    func matches(_ r: ListRow, _ q: String) -> Bool {
+        let s = r.lead, card = intro(s)
+        return [s.name, s.description, card?.oneLiner ?? "", card?.problems.joined() ?? ""].contains { $0.localizedCaseInsensitiveContains(q) }
     }
     func kinds(_ s: SkillItem) -> Set<FindingKind> { kindsByID[s.id] ?? [] }
 
@@ -484,6 +491,14 @@ final class AppStore: ObservableObject {
     func go(_ t: MainTab, filter f: ListFilter? = nil) { tab = t; if let f { filter = f } }
     /// 打开某个工具体检里的某一条
     func open(_ f: Finding, in t: Tool) { focus = f; healthScope = .tool(t); tab = .health }
+    /// 去处理「先处理这几个」里的一条
+    func start(_ p: Priority) {
+        switch p.kind {
+        case .idle: healthScope = .overview; tab = .health; idleSheet = p
+        case .heavy: if let id = p.targets.first { show(id) }
+        case .duplicate, .long: if let f = p.finding { open(f, in: p.tool) }
+        }
+    }
     func clearIgnored() { ignored = []; saveIgnored(); recompute() }
 
     func loadIgnored() {

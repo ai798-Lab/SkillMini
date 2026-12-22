@@ -3,6 +3,14 @@
 All notable changes to Skill Mini are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 Skill Mini 每个版本的主要变化都记在这里，版本号遵循语义化版本。
 
+## [0.3.2] - 2026-12-22
+
+### Added / 新增
+- Skill Mini now stays in the menu bar. Click the icon to find a Skill and switch it on or off, see your score and what to fix first, or open the main window.
+  Skill Mini 常驻菜单栏：点图标就能找 Skill 直接开关，看分数和先处理的事，或者打开主窗口。
+- Closing the window keeps it in the menu bar and hides the Dock icon. It opens at login by default. Both can be turned off in Settings.
+  关掉窗口后留在菜单栏，Dock 图标收起；默认开机启动。两样都能在设置里关掉。
+
 ## [0.3.1] - 2026-12-22
 
 ### Added / 新增

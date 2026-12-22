@@ -8,12 +8,24 @@ extension HealthGrade {
     var led: Color { self == .clean ? T.grn : (self == .maxed ? T.red : T.amb) }
 }
 
+extension AppStore {
+    /// 一句话说清为什么是这个分（体检页和菜单栏弹层共用）
+    var headline: String {
+        let s = report.score
+        if s.squeezedCount > 0 { return L("装得太多，AI 看不全：有 %@ 个 Skill 的描述放不下，AI 不一定想得起它们。", s.squeezedCount) }
+        if s.quotaDeduction > 0 { return L("AI 已经看不全你的 Skill：额度超了 %@%%。", (report.budgets.map(\.percent).max() ?? 100) - 100) }
+        if s.duplicateDeduction > 0 { return plain(L("额度够用，但有⟦%@ 组⟧Skill 互相重复，AI 会在它们之间犹豫。", s.duplicateGroups)) }
+        if s.longDeduction > 0 { return plain(L("额度够用，但有⟦%@ 个⟧描述太长，每次开对话都要多读一遍。", s.longCount + s.truncatedCount)) }
+        return L("很清爽：AI 能看全你的每一个 Skill，没有重复，描述长度也合适。")
+    }
+    private func plain(_ t: String) -> String { t.replacingOccurrences(of: "⟦", with: "").replacingOccurrences(of: "⟧", with: "") }
+}
+
 private let lcdOrange = Color(hex: 0xFF8A3D)
 private let lcdSoft = Color(hex: 0xA8A49B)
 
 struct HealthOverview: View {
     @EnvironmentObject var store: AppStore
-    @State private var idleSheet: Priority?
 
     struct Entry: Identifiable { var id: String { tool.rawValue }; let tool: Tool; let dup: Int, long: Int }
 
@@ -51,7 +63,7 @@ struct HealthOverview: View {
                 }
             }
         }
-        .sheet(item: $idleSheet) { p in AdoptSheet(kind: .removable, only: p.targets).environmentObject(store) }
+        .sheet(item: $store.idleSheet) { p in AdoptSheet(kind: .removable, only: p.targets).environmentObject(store) }
     }
 
     // MARK: 先处理这几个
@@ -66,18 +78,10 @@ struct HealthOverview: View {
             }
             .lineLimit(1).padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 4)
             ForEach(Array(store.plan.items.enumerated()), id: \.element.id) { i, p in
-                PriorityRow(p: p, index: i + 1, narrow: narrow) { go(p) }
+                PriorityRow(p: p, index: i + 1, narrow: narrow) { store.start(p) }
             }
         }
         .padding(8).background(TrayFace())
-    }
-
-    func go(_ p: Priority) {
-        switch p.kind {
-        case .idle: idleSheet = p
-        case .heavy: if let id = p.targets.first { store.show(id) }
-        case .duplicate, .long: if let f = p.finding { store.open(f, in: p.tool) }
-        }
     }
 
     // MARK: 其他工具：默认收成一行
@@ -172,7 +176,7 @@ private struct TotalPanel: View {
     var whyCol: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(L("为什么是 %@ 分", score.total)).font(T.ui(12, .medium)).foregroundStyle(lcdSoft)
-            Text(headline).font(T.ui(14)).lineSpacing(3).foregroundStyle(T.lcdInk).fixedSize(horizontal: false, vertical: true).padding(.top, 8).padding(.bottom, 14)
+            Text(store.headline).font(T.ui(14)).lineSpacing(3).foregroundStyle(T.lcdInk).fixedSize(horizontal: false, vertical: true).padding(.top, 8).padding(.bottom, 14)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 11) {
                 row(L("装得太多"), score.quotaDeduction, HealthScore.quotaWeight, quotaWhy)
                 row(L("互相重复"), score.duplicateDeduction, HealthScore.duplicateWeight, L("%@ 组，每组扣 5 分", score.duplicateGroups))
@@ -192,15 +196,6 @@ private struct TotalPanel: View {
         }
     }
 
-    var headline: String {
-        let s = score
-        if s.squeezedCount > 0 { return L("装得太多，AI 看不全：有 %@ 个 Skill 的描述放不下，AI 不一定想得起它们。", s.squeezedCount) }
-        if s.quotaDeduction > 0 { return L("AI 已经看不全你的 Skill：额度超了 %@%%。", (store.report.budgets.map(\.percent).max() ?? 100) - 100) }
-        if s.duplicateDeduction > 0 { return plain(L("额度够用，但有⟦%@ 组⟧Skill 互相重复，AI 会在它们之间犹豫。", s.duplicateGroups)) }
-        if s.longDeduction > 0 { return plain(L("额度够用，但有⟦%@ 个⟧描述太长，每次开对话都要多读一遍。", s.longCount + s.truncatedCount)) }
-        return L("很清爽：AI 能看全你的每一个 Skill，没有重复，描述长度也合适。")
-    }
-    func plain(_ t: String) -> String { t.replacingOccurrences(of: "⟦", with: "").replacingOccurrences(of: "⟧", with: "") }
     var quotaWhy: String {
         store.report.budgets.filter { $0.activeCount > 0 }.map { L("%@ 用了 %@%%", $0.tool.fullName, $0.percent) }.joined(separator: L("，"))
     }
