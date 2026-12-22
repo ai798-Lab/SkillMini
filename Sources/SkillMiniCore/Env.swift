@@ -24,6 +24,8 @@ public struct Env: Sendable {
     public var backups: String { appSupport + "/配置备份" }
     public var usageCache: String { appSupport + "/usage.json" }
 
+    public var healthHistory: String { appSupport + "/health-history.json" }
+
     public var library: String { home + "/Library/Application Support" }
     /// 应用安装位置；沙盒 home 只看沙盒里的，不碰真机
     public var applicationDirs: [String] {

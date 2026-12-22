@@ -330,6 +330,8 @@ struct TopBar<Trailing: View>: View {
         .frame(height: Dim.topBar)
         .background(LinearGradient(colors: [T.panel.mix(T.chassis, 0.3), T.panel], startPoint: .top, endPoint: .bottom))
         .overlay(alignment: .bottom) { T.line.frame(height: 1) }
+        // 往下滚时内容会伸到标题栏区域，顶栏要压在上面
+        .zIndex(1)
     }
 }
 

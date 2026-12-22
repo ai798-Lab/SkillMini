@@ -42,6 +42,14 @@ final class AppStore: ObservableObject {
     /// 单个工具的体检
     @Published var toolReports: [Tool: HealthReport] = [:]
     @Published var toolProjected: [Tool: HealthScore] = [:]
+    /// 总览里「先处理这几个」
+    @Published var plan = PriorityPlan()
+    /// 每个工具里近 90 天没用过的个数
+    @Published var idleCounts: [Tool: Int] = [:]
+    /// 拿来比较的上一次；nil = 第一次记录
+    @Published var previous: HealthSnapshot?
+    /// 从总览跳到某一条建议：明细页打开时直接展开它
+    var focus: Finding?
     /// 每个工具各有几条（合并后）
     @Published var toolCounts: [Tool: ToolCount] = [:]
     /// 后台兜底查找
@@ -136,7 +144,10 @@ final class AppStore: ObservableObject {
                 self.scanning = false
                 self.lastScanAt = Date()
                 self.recompute()
-                if animated { self.scanSerial += 1; self.sweep() }
+                if animated {
+                    if !s.isEmpty { self.previous = HealthHistory.record(HealthSnapshot(score: self.report.score, skills: s), env: self.env) }
+                    self.scanSerial += 1; self.sweep()
+                }
                 if self.refreshAgain { self.refreshAgain = false; self.refresh() }
             }
         }
@@ -238,6 +249,8 @@ final class AppStore: ObservableObject {
         report = hc.run()
         projected = hc.scoreAfterAdoptingRemovable()
         listings = Dictionary(uniqueKeysWithValues: Tool.scored.map { ($0, hc.listing(tool: $0)) })
+        plan = hc.priorities()
+        idleCounts = Dictionary(uniqueKeysWithValues: Tool.scored.map { ($0, hc.idle($0).count) })
 
         let all = allItems
         byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -250,7 +263,7 @@ final class AppStore: ObservableObject {
         every.skills = all
         let tools = Set(all.map(\.tool)).union(all.flatMap(\.sharedWith))
         toolReports = [:]; toolProjected = [:]
-        for t in tools.union(Tool.scored) {
+        for t in tools.union(Tool.rated) {
             // Claude、Codex 只按它们自己的扫描结果算，和合并总分同一口径
             let base = t.isScored ? hc : every
             toolReports[t] = base.report(for: t).report
@@ -469,6 +482,8 @@ final class AppStore: ObservableObject {
     }
 
     func go(_ t: MainTab, filter f: ListFilter? = nil) { tab = t; if let f { filter = f } }
+    /// 打开某个工具体检里的某一条
+    func open(_ f: Finding, in t: Tool) { focus = f; healthScope = .tool(t); tab = .health }
     func clearIgnored() { ignored = []; saveIgnored(); recompute() }
 
     func loadIgnored() {

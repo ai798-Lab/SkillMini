@@ -44,7 +44,7 @@ extension FindingKind: Identifiable {
     func unit(_ n: Int) -> String { self == .duplicate ? L("组", n) : L("个", n) }
     var hint: String {
         switch self {
-        case .removable: return L("90 天没用过")
+        case .removable: return L("没用过，建议停用")
         case .duplicate: return L("留一个就够")
         case .tooLong: return L("超 1,024 字符")
         case .keep: return L("常用或私有")
@@ -110,7 +110,11 @@ struct HealthDetail: View {
             }
         }
         .sheet(item: $adopting) { k in AdoptSheet(kind: k).environmentObject(store) }
-        .onAppear { if !store.shownScored { kind = .duplicate }; playScan() }
+        .onAppear {
+            if !store.shownScored { kind = .duplicate }
+            if let f = store.focus { kind = f.kind; expanded = f.id; store.focus = nil }
+            playScan()
+        }
         .onChange(of: store.scanSerial) { playScan() }
         .onChange(of: rm) { if rm { clock.finish() } }
     }
@@ -268,166 +272,6 @@ struct CatKeyStyle: ButtonStyle {
     }
 }
 
-// MARK: - 总览：合并总分 + 每个工具一张卡
-
-struct HealthOverview: View {
-    @EnvironmentObject var store: AppStore
-
-    struct Entry: Identifiable { var id: String { tool.rawValue }; let tool: Tool; let dup: Int, long: Int }
-
-    /// 其他工具里有问题的；没问题的只报个数，不铺出来
-    var others: (total: Int, todo: [Entry]) {
-        let list = store.toolCounts.filter { !$0.key.isScored && $0.value.all > 0 }.keys
-        let todo = list.map { t in
-            let r = store.toolReports[t]
-            return Entry(tool: t, dup: r?.of(.duplicate).count ?? 0, long: r?.of(.tooLong).count ?? 0)
-        }
-        .filter { $0.dup + $0.long > 0 }
-        .sorted { ($1.dup + $1.long, $0.tool.label.lowercased()) < ($0.dup + $0.long, $1.tool.label.lowercased()) }
-        return (list.count, todo)
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            TopBar(title: L("体检"), subtitle: store.scanning ? L("正在扫描…") : (store.lastScanAt.map { L("扫描于 %@", Fmt.time($0)) } ?? L("还没扫描"))) {
-                GlobalKeys(compact: true)
-            }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    score(L("合并总分"), [.claude, .codex], "Claude Code + Codex", store.report, .combined, big: true)
-                    HStack(spacing: 12) {
-                        ForEach(Tool.scored, id: \.self) { t in
-                            score(L("分项"), [t], t.fullName, store.toolReports[t], .tool(t))
-                        }
-                    }
-                    let o = others
-                    if o.total > 0 { otherTools(o.total, o.todo).padding(.top, 8) }
-                }
-                .padding(.init(top: 16, leading: 20, bottom: 20, trailing: 20))
-            }
-        }
-    }
-
-    /// 其他工具默认收成一行，只说有几个要处理
-    @ViewBuilder func otherTools(_ total: Int, _ todo: [Entry]) -> some View {
-        let open = store.healthOthersOpen && !todo.isEmpty
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-                LED(color: todo.isEmpty ? T.grn : T.amb)
-                Text(todo.isEmpty ? L("其他工具没有要处理的") : L("另有 %@ 个工具需要处理", todo.count))
-                    .font(T.ui(13, .semibold)).foregroundStyle(T.ink).lineLimit(1)
-                Spacer(minLength: 8)
-                if !todo.isEmpty {
-                    Button { store.healthOthersOpen.toggle() } label: {
-                        HStack(spacing: 6) {
-                            Text(open ? L("收起") : L("展开"))
-                            Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold))
-                        }
-                    }
-                    .key(height: 28)
-                }
-            }
-            .padding(.leading, 12).padding(.trailing, 6).frame(height: 40)
-            if open {
-                ForEach(todo) { OtherRow(entry: $0) }
-                Text(L("其他工具只查重复和描述太长，不打分。没问题的不列在这里。"))
-                    .font(T.ui(12)).foregroundStyle(T.ink3).padding(.horizontal, 12).padding(.vertical, 6)
-            }
-        }
-        .padding(6).background(TrayFace())
-    }
-
-    func score(_ tag: String, _ tools: [Tool], _ name: String, _ r: HealthReport?, _ to: AppStore.HealthScope, big: Bool = false) -> some View {
-        let s = r?.score ?? HealthScore()
-        let has = !store.scanning || !store.skills.isEmpty
-        let led: Color = s.grade == .clean ? T.grn : (s.grade == .maxed ? T.red : T.amb)
-        let installed = store.skills.contains { tools.contains($0.tool) }
-        return CardKey(height: big ? 184 : 136, action: { store.healthScope = to }) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    ForEach(tools, id: \.self) { ToolIcon(tool: $0, size: 20) }
-                    Text(name).font(T.ui(12, .semibold)).foregroundStyle(T.lcdInk).lineLimit(1)
-                    Spacer(minLength: 4)
-                    LCDTag(tag)
-                }
-                if has, installed {
-                    HStack(alignment: .bottom, spacing: 10) {
-                        DotMatrix(text: s.total >= 100 ? "100" : Fmt.pad(s.total), dot: big ? 10 : 6)
-                        LED(color: led)
-                        Text(s.grade.label).font(T.ui(big ? 20 : 13, .bold)).foregroundStyle(Color(hex: 0xFF8A3D)).lineLimit(1).minimumScaleFactor(0.6)
-                    }
-                    .padding(.top, 12)
-                } else {
-                    Text(has ? L("还没有 Skill") : L("正在扫描…")).font(T.ui(13)).foregroundStyle(T.lcdDim).padding(.top, 12)
-                }
-                Spacer(minLength: 8)
-                foot([(L("可以停用"), r?.of(.removable).count ?? 0), (L("重复"), r?.of(.duplicate).count ?? 0), (L("太长"), r?.of(.tooLong).count ?? 0)])
-            }
-        }
-        .accessibilityLabel("\(name)，\(L("健康总分 %@ 分，%@", s.total, s.grade.label))")
-    }
-
-    func foot(_ items: [(String, Int)]) -> some View {
-        HStack(spacing: 12) {
-            ForEach(items, id: \.0) { k, n in
-                HStack(spacing: 4) { Text(k).foregroundStyle(T.lcdDim); Text("\(n)").fontWeight(.bold).foregroundStyle(n > 0 ? T.lcdInk : T.lcdDim) }
-            }
-        }
-        .font(T.mono(11, .medium)).lineLimit(1).minimumScaleFactor(0.7)
-        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-        .overlay(alignment: .top) { Line().stroke(Color(hex: 0x2A2826), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
-    }
-}
-
-/// 其他工具里要处理的一行，点进去看是哪几条
-private struct OtherRow: View {
-    @EnvironmentObject var store: AppStore
-    let entry: HealthOverview.Entry
-    @State private var hover = false
-    var body: some View {
-        Button { store.healthScope = .tool(entry.tool) } label: {
-            HStack(spacing: 10) {
-                ToolIcon(tool: entry.tool, size: 20, custom: store.isCustom(entry.tool))
-                Text(entry.tool.fullName).font(T.ui(13, .medium)).foregroundStyle(T.ink).lineLimit(1)
-                Spacer(minLength: 8)
-                HStack(spacing: 12) {
-                    if entry.dup > 0 { Text(L("重复 %@", entry.dup)) }
-                    if entry.long > 0 { Text(L("太长 %@", entry.long)) }
-                }
-                .font(T.ui(12)).foregroundStyle(T.ink2).lineLimit(1)
-                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(T.ink3)
-            }
-            .padding(.horizontal, 12).frame(height: 36)
-            .background(RoundedRectangle(cornerRadius: 8).fill(T.ink.opacity(hover ? 0.07 : 0)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-    }
-}
-
-/// 能点的液晶卡
-private struct CardKey<Content: View>: View {
-    let height: CGFloat
-    let action: () -> Void
-    @ViewBuilder var content: Content
-    @State private var hover = false
-    @Environment(\.accessibilityReduceMotion) private var rm
-    var body: some View {
-        Button(action: action) {
-            LCDPanel {
-                content.padding(.horizontal, 14).padding(.vertical, 12)
-                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: height)
-            }
-            .overlay(RoundedRectangle(cornerRadius: T.rPanel).strokeBorder(T.org, lineWidth: 2).opacity(hover ? 1 : 0))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .animation(rm ? nil : .easeOut(duration: 0.12), value: hover)
-    }
-}
-
 /// 不打分的工具：说清为什么没有分数
 struct NoScorePanel: View {
     @EnvironmentObject var store: AppStore
@@ -435,11 +279,26 @@ struct NoScorePanel: View {
         if case .tool(let t) = store.healthScope {
             LCDPanel {
                 HStack(spacing: 16) {
+                    let r = store.toolReports[t]
+                    if t.isRated, let s = r?.score, let b = r?.budgets.first, b.activeCount > 0 {
+                        DotMatrix(text: s.total >= 100 ? "100" : Fmt.pad(s.total), dot: 8)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 8) {
+                                LED(color: s.grade.led)
+                                Text(s.grade.label).font(T.ui(20, .bold)).foregroundStyle(Color(hex: 0xFF8A3D))
+                                Text(L("约 %@ / %@ token", b.usedChars.formatted(), b.budgetChars.formatted()) + "  \(b.percent)%")
+                                    .font(T.mono(11, .medium)).foregroundStyle(T.lcdText)
+                            }
+                            Text(L("额度按官方文档的 20,000 token 算，和子 Agent、工作流、MCP 工具共用，这里只估算了 Skill。%@ 没留下调用记录，所以不判断哪些没用过，也不算进总分。", t.fullName))
+                                .font(T.ui(13)).lineSpacing(3).foregroundStyle(T.lcdText).fixedSize(horizontal: false, vertical: true)
+                        }
+                    } else {
                     ToolIcon(tool: t, size: 40, custom: store.isCustom(t))
                     VStack(alignment: .leading, spacing: 6) {
                         Text(L("不打分")).font(T.ui(20, .bold)).foregroundStyle(Color(hex: 0xFF8A3D))
                         Text(L("%@ 没有公开 Skill 清单能放多少，也没有调用记录，所以不算总分，也不判断哪些没用过。这里只列你自己装的 Skill 里重复和描述太长的。", t.fullName))
                             .font(T.ui(13)).lineSpacing(3).foregroundStyle(T.lcdText).fixedSize(horizontal: false, vertical: true)
+                    }
                     }
                     Spacer(minLength: 0)
                     Button(L("查看它的 Skill")) { store.go(.all, filter: .tool(t)) }.key()
@@ -1032,6 +891,8 @@ struct AdoptSheet: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.dismiss) var dismiss
     let kind: FindingKind
+    /// 总览里「没用过的」：直接给一批，不从建议里取
+    var only: [String]?
     @State private var picked: Set<String> = []
     @State private var confirm = false
 
@@ -1040,6 +901,7 @@ struct AdoptSheet: View {
     var rows: [Row] {
         var seen = Set<String>()
         var out: [Row] = []
+        if let only { return only.compactMap(store.item).filter(\.isActive).map { Row(skill: $0, action: .disable, why: "") } }
         for f in store.shown.of(kind) where f.action != .none {
             for id in f.targets where !seen.contains(id) {
                 if let s = store.item(id), s.isActive || s.symlinkBroken {
@@ -1103,7 +965,7 @@ struct AdoptSheet: View {
         .padding(24)
         .frame(width: 720, height: 560)
         .background(T.panel)
-        .onAppear { picked = Set(rows.map(\.id)) }
+        .onAppear { picked = only == nil ? Set(rows.map(\.id)) : [] }   // 没用过不等于没用，让用户自己挑
         .alert(L("其中有要移到回收站的"), isPresented: $confirm) {
             Button(L("取消"), role: .cancel) {}
             Button(L("移到回收站"), role: .destructive) { run() }

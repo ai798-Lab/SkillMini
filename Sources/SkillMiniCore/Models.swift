@@ -14,6 +14,9 @@ public struct Tool: RawRepresentable, Codable, Hashable, Sendable {
     /// 知道额度规则、有官方开关、能统计调用次数的工具；只有它们打总分
     public static let scored: [Tool] = [.claude, .codex]
     public var isScored: Bool { Self.scored.contains(self) }
+    /// 体检页会给分的：除了上面两个，还有公开了额度的 Antigravity（没有调用记录，不进合并总分）
+    public static let rated: [Tool] = scored + [.antigravity]
+    public var isRated: Bool { Self.rated.contains(self) }
     /// 深度查找在文稿、桌面等文件夹里找到的，不属于哪个工具
     public static func folder(_ name: String) -> Tool { Tool(rawValue: "folder:" + name) }
     public var isFolder: Bool { rawValue.hasPrefix("folder:") }

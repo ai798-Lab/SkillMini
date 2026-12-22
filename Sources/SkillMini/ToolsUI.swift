@@ -103,7 +103,7 @@ struct ToolSideList: View {
         // 收起时也保证选中的那个看得见
         let visible = more ? list.filter(match) : list.enumerated().filter { $0.offset < Self.shownCount || sel == $0.element.rawValue }.map(\.element)
         VStack(alignment: .leading, spacing: 0) {
-            HStack { MonoLabel(L("工具"), tracking: 1.6); Spacer(); MonoLabel("\(store.toolTotal)") }
+            HStack { MonoLabel(L("工具"), tracking: 1.6); Spacer(); MonoLabel(L("共 %@ 个", store.toolTotal)) }
                 .padding(.init(top: 16, leading: 12, bottom: 8, trailing: 12))
             if more {
                 HStack(spacing: 6) {

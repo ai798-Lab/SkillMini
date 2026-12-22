@@ -3,6 +3,20 @@
 All notable changes to Skill Mini are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 Skill Mini 每个版本的主要变化都记在这里，版本号遵循语义化版本。
 
+## [0.3.1] - 2026-12-22
+
+### Added / 新增
+- Checkup now shows why you lost points, how full each tool is, how many skills are left out, unused or duplicated, and what changed since last time.
+  体检首页写明为什么扣分，每个工具占了多少、几个放不下、几个没用过、几组重复，以及和上次比的变化。
+- "Fix these first": up to four things worth doing, with the points each one adds. Click to go straight there.
+  「先处理这几个」：最多列四件最值得做的事，写明各能涨几分，点一下直接跳过去。
+- Antigravity gets its own score, based on the 20,000-token limit in its official docs. It doesn't count toward the total.
+  Antigravity 单独打分，额度按官方文档的 20,000 token 算，不算进总分。
+
+### Fixed / 修复
+- Content no longer covers the top bar when you scroll the Checkup page.
+  体检页往下滚时，内容不再盖住顶栏。
+
 ## [0.3.0] - 2026-12-22
 
 ### Added / 新增

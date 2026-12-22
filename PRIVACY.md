@@ -15,6 +15,7 @@ Skill Mini is local-first. It has no account, no analytics and no telemetry.
 
 - `~/.claude/settings.json` / `~/.codex/config.toml`, only when you turn a skill on or off. The original file is backed up first to `~/Library/Application Support/SkillMini/`.
 - Deleted skills go to a recycle bin in `~/Library/Application Support/SkillMini/` and can be restored for 30 days.
+- Checkup history, for the "Since last time" comparison: date, score, how many skills are left out, and the locations of your skills (last 60 changes), in `~/Library/Application Support/SkillMini/health-history.json`.
 - New skills you install go to `~/.claude/skills` or `~/.agents/skills`.
 
 ## Network

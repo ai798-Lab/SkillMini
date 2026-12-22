@@ -53,6 +53,9 @@ public struct BudgetInfo: Sendable, Hashable {
     public var budgetChars: Int
     public var budgetNote: String
     public var activeCount: Int
+    /// true：两个数是 token（Antigravity），不是字符
+    public var inTokens = false
+    public var percent: Int { Int((Double(usedChars) / Double(max(budgetChars, 1)) * 100).rounded()) }
 }
 
 /// 总分等级：和冷启动「Skill 健康度测试」同一套（docs/冷启动-健康度测试方案.md 第五节）
@@ -144,6 +147,9 @@ public struct HealthCheck {
     /// Claude Code 单条描述截断上限（官方文档：description + when_to_use 合计 1,536 字符）
     public static let claudePerEntryCap = 1536
     public static let longThreshold = 1024
+    /// Antigravity：所有自定义内容（Skill、子 Agent、工作流、MCP 工具）共用 20,000 token，
+    /// Skill 的名称、路径和描述都计入；超出时先挤掉最大的。https://antigravity.google/docs/skills（2026-12-22 核对）
+    public static let antigravityBudgetTokens = 20_000
 
     public init(skills: [SkillItem], intros: [String: IntroCard], usage: [String: SkillUsage],
                 overlaps: [OverlapGroup], ignored: Set<String>, claudeBudgetChars: Int = 8000, codexBudgetChars: Int = 8000) {
@@ -315,7 +321,8 @@ public struct HealthCheck {
 
     // MARK: - 按工具
 
-    /// 单个工具的体检。Claude Code、Codex 打分；其他工具不知道额度规则、也数不到调用次数，
+    /// 单个工具的体检。Claude Code、Codex 打分；Antigravity 公开了额度，也打分，但没有调用记录；
+    /// 其他工具不知道额度规则、也数不到调用次数，
     /// 只列重复和过长，不打分，也不说「没用过」。
     public func report(for tool: Tool) -> (report: HealthReport, scored: Bool) {
         var one = self
@@ -327,9 +334,34 @@ public struct HealthCheck {
         }
         // 别的工具也在用的那份不能当「多余的」移走
         let all = skills
-        return (HealthReport(findings: one.basics { s in
-            !s.sharedWith.isEmpty || ToolDiscovery.dependents(of: s, in: all).contains { $0.tool != tool }
-        }, budgets: []), false)
+        let inUse = { (s: SkillItem) in !s.sharedWith.isEmpty || ToolDiscovery.dependents(of: s, in: all).contains { $0.tool != tool } }
+        var r = HealthReport(findings: one.basics(inUse: inUse), budgets: [])
+        guard tool == .antigravity else { return (r, false) }
+        one.ignored = []
+        let list = antigravityList()
+        let costs = list.map(Self.listingTokens).sorted(by: >)
+        var used = costs.reduce(0, +), squeezed = 0
+        r.budgets = [BudgetInfo(tool: tool, usedChars: used, budgetChars: Self.antigravityBudgetTokens, budgetNote: "", activeCount: list.count, inTokens: true)]
+        for c in costs where used > Self.antigravityBudgetTokens { used -= c; squeezed += 1 }
+        r.score = HealthScore.compute(
+            budgets: list.isEmpty ? [] : [(r.budgets[0].usedChars, Self.antigravityBudgetTokens)],
+            duplicateGroups: one.basics(inUse: inUse).filter { $0.kind == .duplicate }.count,
+            longCount: list.filter { $0.description.count > Self.longThreshold }.count, truncatedCount: 0, squeezedCount: squeezed)
+        return (r, true)
+    }
+
+    /// Antigravity 读得到的：它自己目录里的，加上共享目录里的；重名的只算一份
+    func antigravityList() -> [SkillItem] {
+        var seen = Set<String>()
+        return (skills.filter { $0.tool == .antigravity && $0.isActive } + skills.filter { $0.sharedWith.contains(.antigravity) })
+            .filter { !$0.symlinkBroken && seen.insert($0.name.lowercased()).inserted }
+    }
+
+    /// 估算 token：中日韩文字一字一个，其余 4 个字符一个
+    static func listingTokens(_ s: SkillItem) -> Int {
+        let t = s.name + s.path + s.description
+        let wide = t.unicodeScalars.filter { $0.value >= 0x2E80 }.count
+        return wide + (t.unicodeScalars.count - wide + 3) / 4
     }
 
     func basics(inUse: (SkillItem) -> Bool) -> [Finding] {
