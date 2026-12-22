@@ -118,11 +118,12 @@ struct RootView: View {
         .environment(\.layoutDirection, Loc.isRTL ? .rightToLeft : .leftToRight)
         .environment(\.locale, Loc.locale)
         .background(WindowSetup())
+        .background(Color.clear.sheet(isPresented: $store.showIgnored) { IgnoredSheet().environmentObject(store) })
         .sheet(isPresented: $store.showInstall) { InstallSheet().environmentObject(store) }
         .background(Color.clear.sheet(isPresented: $showPrivacy) { PrivacyView(firstRun: true) { showPrivacy = false } })
         // 自动更新要重启安装时，先收起所有弹窗（不然系统不让退出）
         .onReceive(NotificationCenter.default.publisher(for: .skillMiniCloseSheets)) { _ in
-            showPrivacy = false; store.showInstall = false; store.pendingDelete = []; store.pendingPlugin = nil
+            showPrivacy = false; store.showInstall = false; store.showIgnored = false; store.pendingDelete = []; store.pendingPlugin = nil
         }
         .alert(pluginTitle, isPresented: Binding(get: { store.pendingPlugin != nil }, set: { if !$0 { store.pendingPlugin = nil } })) {
             Button(L("取消"), role: .cancel) { store.pendingPlugin = nil }
@@ -135,9 +136,11 @@ struct RootView: View {
         }
         .alert(deleteTitle, isPresented: Binding(get: { !store.pendingDelete.isEmpty }, set: { if !$0 { store.pendingDelete = [] } })) {
             Button(L("取消"), role: .cancel) { store.pendingDelete = [] }
-            Button(L("移到回收站"), role: .destructive) { store.confirmDelete() }
+            Button(affected.count > 1 ? L("移到回收站（影响 %@ 个工具）", affected.count) : L("移到回收站"), role: .destructive) { store.confirmDelete() }
         } message: {
-            Text(store.pendingDelete.count == 1 && store.pendingDelete[0].isSymlink
+            Text(affected.count > 1
+                 ? L("这个文件夹由 %@ 共用，移走后它们都用不了这个 Skill。放进回收站，30 天内可以恢复。", affected.map(\.fullName).joined(separator: Loc.listGap))
+                 : store.pendingDelete.count == 1 && store.pendingDelete[0].isSymlink
                  ? L("只删这个快捷方式，原文件不动。放进回收站，30 天内可以恢复。")
                  : L("放进 Skill Mini 的回收站，30 天内可以恢复。如果是快捷方式，只删快捷方式本身，原文件不动。"))
         }
@@ -147,6 +150,9 @@ struct RootView: View {
         let on = store.tab == t
         return content().opacity(on ? 1 : 0).allowsHitTesting(on).accessibilityHidden(!on).zIndex(on ? 1 : 0)
     }
+
+    /// 要移走的这一个会影响哪些工具（一次移多个时不逐个列）
+    var affected: [Tool] { store.pendingDelete.count == 1 ? store.affected(store.pendingDelete[0]) : [] }
 
     var pluginTitle: String {
         guard let s = store.pendingPlugin else { return "" }
@@ -171,7 +177,18 @@ struct Sidebar: View {
         switch store.tab {
         case .health: return "health"
         case .trash: return "trash"
-        case .all: return store.filter == .claude ? "cc" : (store.filter == .codex ? "cx" : "all")
+        case .all:
+            if case .tool(let t) = store.filter { return t.rawValue }
+            return "all"
+        }
+    }
+
+    var allCount: Int {
+        let r = store.rows(.all)
+        switch store.scope {
+        case .own: return r.filter(\.own).count
+        case .bundled: return r.filter { !$0.own }.count
+        case .all: return r.count
         }
     }
 
@@ -180,15 +197,16 @@ struct Sidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: Dim.topBar)
             MonoLabel("SKILL MINI", tracking: 1.6).padding(.init(top: 16, leading: 12, bottom: 8, trailing: 12))
-            SideItem(icon: "health", title: L("体检"), count: todo, on: sel == "health", ns: ns) { store.go(.health) }
-            SideItem(icon: "all", title: L("全部 Skill"), count: store.skills.count, on: sel == "all", ns: ns) { store.go(.all, filter: .all) }
+            SideItem(icon: "health", title: L("体检"), count: todo, on: sel == "health", ns: ns) { store.healthScope = .overview; store.go(.health) }
+            SideItem(icon: "all", title: L("全部 Skill"), count: allCount, on: sel == "all", ns: ns) { store.go(.all, filter: .all) }
             SideItem(icon: "trash", title: L("回收站"), count: store.trash.count, on: sel == "trash", ns: ns) { store.go(.trash) }
-            MonoLabel(L("工具"), tracking: 1.6).padding(.init(top: 16, leading: 12, bottom: 8, trailing: 12))
-            SideItem(icon: "cc", title: "Claude Code", count: store.skills.filter { $0.tool == .claude }.count,
-                     on: sel == "cc", ns: ns) { store.go(.all, filter: .claude) }
-            SideItem(icon: "cx", title: "Codex", count: store.skills.filter { $0.tool == .codex }.count,
-                     on: sel == "cx", ns: ns) { store.go(.all, filter: .codex) }
-            Spacer(minLength: 0)
+            ScrollView {
+                ToolSideList(sel: sel, ns: ns)
+            }
+            .scrollIndicators(.automatic)
+            // 底部渐隐：提示下面还有
+            .mask(VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 16) })
+            .frame(maxHeight: .infinity)
             SettingsSideButton().padding(.bottom, 8)
             VStack(alignment: .leading, spacing: 12) {
                 Grille()
@@ -234,9 +252,15 @@ struct SettingsSideButton: View {
 }
 
 struct SideItem: View {
-    let icon: String, title: String, count: Int, on: Bool
+    let icon: String
+    /// 工具行：图标小一号、行矮一点
+    var tool: Tool?
+    let title: String, count: Int, on: Bool
+    var locked = false          // 这个工具里全是自带的
+    var inferred = false        // 名字是从路径推断的
     let ns: Namespace.ID
     let action: () -> Void
+    @EnvironmentObject private var store: AppStore
     @State private var hover = false
     @State private var play = 0
     @Environment(\.accessibilityReduceMotion) private var rm
@@ -244,15 +268,25 @@ struct SideItem: View {
     var body: some View {
         Button { play += 1; action() } label: {
             HStack(spacing: 8) {
-                SideIcon(name: icon, size: 30, playTick: play)
-                    .padding(.leading, -4).padding(.trailing, -1)
+                if let tool {
+                    ToolIcon(tool: tool, size: 24, playTick: play, custom: store.isCustom(tool)).padding(.leading, -2)
+                } else {
+                    SideIcon(name: icon, size: 30, playTick: play)
+                        .padding(.leading, -4).padding(.trailing, -1)
+                }
                 // 字重不随选中变化：变粗会让这一行左右挤一下
-                Text(title).font(T.ui(13, .medium)).foregroundStyle(on ? T.ink : T.ink2).lineLimit(1)
+                Text(title).font(T.ui(13, .medium)).foregroundStyle(on ? T.ink : T.ink2).lineLimit(1).help(title)
+                if inferred { Text(L("推断")).font(T.ui(10)).foregroundStyle(T.ink3).fixedSize().help(L("没有登记过的工具，名字是按文件夹推断的")) }
                 Spacer(minLength: 4)
+                if locked {
+                    Image(systemName: "lock").font(.system(size: 9, weight: .semibold)).foregroundStyle(T.ink3)
+                        .help(L("这个工具里都是自带的 Skill，只能看"))
+                }
                 Text("\(count)").font(T.mono(11, .medium)).foregroundStyle(on ? T.ink : T.ink3)
             }
             .padding(.horizontal, 12)
-            .frame(height: 40)
+            .frame(height: tool == nil ? 40 : 34)
+            .opacity(tool != nil && count == 0 && !on ? 0.55 : 1)
             .background {
                 RoundedRectangle(cornerRadius: 8).fill(Color(l: 0x000000, d: 0xFFFFFF, la: 0.04, da: 0.04)).opacity(hover && !on ? 1 : 0)
                 if on {
@@ -317,7 +351,18 @@ extension Color {
 struct GlobalKeys: View {
     @EnvironmentObject var store: AppStore
     var compact = false
+    /// 顶栏很挤时，查找进度只写「还在找…」
+    var tight = false
     var body: some View {
+        if store.sweeping { SweepMeter(short: tight) } else { rescan }
+        Button { store.showInstall = true } label: {
+            HStack(spacing: 8) { Image(systemName: "plus").font(.system(size: 11, weight: .bold)); Text(L("安装 Skill")).lineLimit(1) }
+        }
+        .key(.orange)
+        .help(L("从 GitHub、文件夹或 zip 安装 Skill"))
+    }
+
+    var rescan: some View {
         Button { store.refresh(animated: true) } label: {
             // 窄的时候也带文字：只留一个刷新图标，看不出是「重新扫描」
             HStack(spacing: 8) {
@@ -329,11 +374,6 @@ struct GlobalKeys: View {
         .key()
         .help(L("重新扫描本机所有 Skill（⌘R）"))
         .disabled(store.scanning)
-        Button { store.showInstall = true } label: {
-            HStack(spacing: 8) { Image(systemName: "plus").font(.system(size: 11, weight: .bold)); Text(L("安装 Skill")).lineLimit(1) }
-        }
-        .key(.orange)
-        .help(L("从 GitHub、文件夹或 zip 安装 Skill"))
     }
 }
 

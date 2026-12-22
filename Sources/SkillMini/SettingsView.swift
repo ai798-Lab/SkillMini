@@ -4,7 +4,7 @@ import SkillMiniCore
 
 // MARK: - 设置窗口（⌘,）：通用 + 关于
 
-enum SettingsTab: String { case general, about }
+enum SettingsTab: String { case general, finder, about }
 
 struct SettingsView: View {
     @EnvironmentObject var store: AppStore
@@ -13,6 +13,7 @@ struct SettingsView: View {
     var body: some View {
         TabView(selection: $tab) {
             GeneralPane().tabItem { Label(L("通用"), systemImage: "gearshape") }.tag(SettingsTab.general.rawValue)
+            FinderPane().tabItem { Label(L("查找"), systemImage: "magnifyingglass") }.tag(SettingsTab.finder.rawValue)
             AboutPane().tabItem { Label(L("关于"), systemImage: "info.circle") }.tag(SettingsTab.about.rawValue)
         }
         .frame(width: 520)
@@ -130,7 +131,7 @@ private struct AboutPane: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Skill Mini").font(T.ui(20, .bold)).foregroundStyle(T.ink)
                     Text(L("版本 %@（%@）", AppVersion.short, AppVersion.build)).font(T.mono(11, .medium)).foregroundStyle(T.ink3)
-                    Text(L("管理和体检 Claude Code、Codex 的 Skill。免费、开源，数据只在本机。"))
+                    Text(L("找出这台 Mac 上所有 AI 工具的 Skill，管理和体检。免费、开源，数据只在本机。"))
                         .font(T.ui(12)).foregroundStyle(T.ink2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -198,7 +199,7 @@ struct PrivacyView: View {
 
             VStack(alignment: .leading, spacing: 16) {
                 point(1, L("会读这些位置"),
-                      L("~/.claude、~/.codex、~/.agents 里的 Skill 和开关设置，插件和项目里的 Skill 文件夹，以及本机的对话记录。对话记录只用来数每个 Skill 被调用了几次，不保存对话内容。"))
+                      L("~/.claude、~/.codex、~/.agents 里的 Skill 和开关设置，插件和项目里的 Skill 文件夹，其他 AI 工具存放 Skill 的文件夹，以及本机的对话记录。对话记录只用来数每个 Skill 被调用了几次，不保存对话内容。"))
                 point(2, L("数据不上传"),
                       L("你的 Skill 和对话记录不会离开这台电脑。只有两种情况会联网：从 GitHub 安装 Skill，和检查更新。"))
                 point(3, L("删除先进回收站"),

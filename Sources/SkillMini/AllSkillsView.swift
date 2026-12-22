@@ -13,71 +13,78 @@ struct AllSkillsView: View {
         var byLabel: String { switch self { case .usage: return L("按调用次数"); case .name: return L("按名称"); case .length: return L("按描述长度") } }
     }
 
-    struct Section: Identifiable { let id: String; let title: String; let items: [SkillItem] }
+    typealias Row = AppStore.ListRow
+    struct Section: Identifiable { let id: String; let title: String; let rows: [Row] }
 
-    var filtered: [SkillItem] {
-        let q = store.search.trimmingCharacters(in: .whitespaces)
-        var list = store.skills.filter { s in
-            switch store.filter {
-            case .all: break
-            case .claude: if s.tool != .claude { return false }
-            case .codex: if s.tool != .codex { return false }
-            case .off: if s.isActive { return false }
+    var query: String { store.search.trimmingCharacters(in: .whitespaces) }
+
+    var filtered: [Row] {
+        let q = query
+        var list = store.rows(store.filter).filter { r in
+            if store.onlyOff && !r.group.copies.contains(where: { !$0.isActive }) { return false }
+            guard !q.isEmpty else {
+                // 不搜索时按「我装的 / 工具自带」分；搜索时查全部，自带的排在后面
+                switch store.scope { case .own: return r.own; case .bundled: return !r.own; case .all: return true }
             }
-            guard !q.isEmpty else { return true }
-            let card = store.intro(s)
+            let s = r.lead, card = store.intro(s)
             return [s.name, s.description, card?.oneLiner ?? "", card?.problems.joined() ?? ""]
                 .contains { $0.localizedCaseInsensitiveContains(q) }
         }
         switch sort {
-        case .name: list.sort { $0.name.lowercased() < $1.name.lowercased() }
-        case .usage: list.sort { (store.use($0).last90, store.use($0).total, $1.name.lowercased()) > (store.use($1).last90, store.use($1).total, $0.name.lowercased()) }
-        case .length: list.sort { $0.description.count > $1.description.count }
+        case .name: break       // 合并时已按名字排好
+        case .usage: list.sort { ($0.last90, $0.total, $1.lead.name.lowercased()) > ($1.last90, $1.total, $0.lead.name.lowercased()) }
+        case .length: list.sort { $0.lead.description.count > $1.lead.description.count }
         }
         return list
     }
 
     func keepSelectionVisible() {
-        let list = sections.flatMap(\.items)
-        if !list.contains(where: { $0.id == store.selection }) { store.selection = list.first?.id }
+        let list = sections.flatMap(\.rows)
+        if !list.contains(where: { $0.has(store.selection) }) { store.selection = list.first?.lead.id }
     }
 
     var sections: [Section] {
-        let list = filtered
-        let defs: [(String, String, (SkillItem) -> Bool)] = [
-            ("personal", L("个人"), { $0.source == .personal || $0.source == .agents }),
-            ("plugin", L("插件"), { $0.source == .plugin }),
-            ("system", L("内置"), { $0.source == .system }),
-            ("project", L("项目"), { $0.source == .project }),
-        ]
-        return defs.compactMap { d in
-            let items = list.filter(d.2)
-            return items.isEmpty ? nil : Section(id: d.0, title: d.1, items: items)
+        func key(_ r: Row) -> String {
+            guard r.own, let s = r.group.copies.first(where: \.isOwn) else { return "bundled" }
+            switch s.source { case .plugin: return "plugin"; case .project: return "project"; case .folder: return "folder"; default: return "personal" }
         }
+        let by = Dictionary(grouping: filtered, by: key)
+        return [("personal", L("个人")), ("plugin", L("插件")), ("project", L("项目")), ("folder", L("文件夹")), ("bundled", L("工具自带"))]
+            .compactMap { id, title in by[id].map { Section(id: id, title: title, rows: $0) } }
     }
 
     var body: some View {
         let secs = sections
-        let flat = secs.flatMap(\.items)
-        let off = store.skills.filter { !$0.isActive }.count
+        let flat = secs.flatMap(\.rows)
+        let all = store.rows(store.filter)
+        let own = all.filter(\.own).count
+        let off = all.filter { $0.group.copies.contains { !$0.isActive } }.count
         GeometryReader { geo in
         let avail = geo.size.width - 40
         let listW: CGFloat = avail >= 1000 ? 416 : max(360, (avail * 0.4).rounded())
         VStack(spacing: 0) {
-            TopBar(title: title, subtitle: L("%@ 个 · 启用 %@", store.skills.count, store.skills.count - off)) {
-                searchField.frame(width: avail >= 1000 ? 260 : 220)
-                GlobalKeys(compact: true)
+            TopBar(title: title, subtitle: subtitle(all.count, own)) {
+                if case .tool(let t) = store.filter {
+                    Button(L("体检")) { store.healthScope = .tool(t); store.go(.health) }.key().help(L("看 %@ 的体检结果", t.fullName))
+                }
+                searchField.frame(width: avail >= 1000 ? 240 : 180)
+                GlobalKeys(compact: true, tight: avail < 1000)
             }
             HStack(alignment: .top, spacing: 16) {
                 VStack(spacing: 12) {
                     HStack(spacing: 8) {
-                        SegKeys(options: [(AppStore.ListFilter.all, L("全部")), (.claude, "Claude"), (.codex, "Codex"), (.off, L("已停用 %@", off))],
-                                selection: $store.filter)
+                        // 外语的三个词更长：放不下就去掉数字
+                        ViewThatFits(in: .horizontal) {
+                            SegKeys(options: [(AppStore.Scope.own, L("我装的") + " \(own)"), (.bundled, L("工具自带") + " \(all.count - own)"), (.all, L("全部"))], selection: $store.scope)
+                            SegKeys(options: [(AppStore.Scope.own, L("我装的")), (.bundled, L("工具自带")), (.all, L("全部"))], selection: $store.scope)
+                        }
                         Spacer(minLength: 4)
                         Menu {
                             Picker(L("排序"), selection: $sort) { ForEach(SortKey.allCases) { Text($0.byLabel).tag($0) } }.pickerStyle(.inline)
+                            Divider()
+                            Toggle(L("只看已停用的（%@）", off), isOn: $store.onlyOff)
                         } label: {
-                            if avail >= 1000 { Text(L("排序：%@", sort.label)) } else { Image(systemName: "arrow.up.arrow.down") }
+                            Image(systemName: store.onlyOff ? "line.3.horizontal.decrease.circle.fill" : "arrow.up.arrow.down")
                         }
                         .menuStyle(.borderlessButton).font(T.ui(12, .medium)).fixedSize()
                         .help(L("排序方式：%@", sort.byLabel)).accessibilityLabel(L("排序方式"))
@@ -88,7 +95,7 @@ struct AllSkillsView: View {
 
                 Group {
                     if let id = store.selection, let s = store.item(id) {
-                        SkillDetailView(s: s, compact: avail - listW - 16 < 560)
+                        SkillDetailView(s: s, group: flat.first { $0.has(id) }?.group, compact: avail - listW - 16 < 560)
                     } else {
                         VStack(spacing: 12) {
                             SideIcon(name: "all", size: 56)
@@ -107,15 +114,18 @@ struct AllSkillsView: View {
             // ⌘F 聚焦搜索框
             Button("") { store.tab = .all; searching = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true)
         }
-        .onAppear { if store.selection == nil || store.item(store.selection!) == nil { store.selection = flat.first?.id } }
+        .onAppear { if store.selection == nil || store.item(store.selection!) == nil { store.selection = flat.first?.lead.id } }
+        // 扫描完才有数据，或选中的那个被移走了：改选第一条
+        .onChange(of: store.lastScanAt) { keepSelectionVisible() }
     }
 
     var title: String {
-        switch store.filter {
-        case .claude: return "Claude Code"
-        case .codex: return "Codex"
-        default: return L("全部 Skill")
-        }
+        if case .tool(let t) = store.filter { return t.fullName }
+        return L("全部 Skill")
+    }
+    func subtitle(_ n: Int, _ own: Int) -> String {
+        if case .tool = store.filter { return L("%@ 个 · 我装的 %@", n, own) }
+        return L("%@ 个工具 · 合并后 %@ 个 · 我装的 %@", store.toolTotal, n.formatted(), own)
     }
 
     var searchField: some View {
@@ -136,55 +146,160 @@ struct AllSkillsView: View {
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(T.org, lineWidth: searching ? 1.5 : 0))
     }
 
-    func list(_ secs: [Section], _ flat: [SkillItem]) -> some View {
+    func list(_ secs: [Section], _ flat: [Row]) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 4) {
                     if flat.isEmpty {
-                        Text(store.scanning ? L("正在扫描…") : L("没找到。换个词，或把筛选切回「全部」")).font(T.ui(13)).foregroundStyle(T.ink3)
-                            .frame(maxWidth: .infinity).padding(.top, 80)
+                        Text(emptyText).font(T.ui(13)).foregroundStyle(T.ink3).multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity).padding(.top, 80).padding(.horizontal, 24)
                     }
                     ForEach(secs) { sec in
                         HStack {
-                            MonoLabel(sec.title); Spacer(); MonoLabel("\(sec.items.count)")
+                            MonoLabel(sec.title); Spacer(); MonoLabel("\(sec.rows.count)")
                         }
                         .padding(.horizontal, 8).frame(height: 28)
-                        ForEach(sec.items) { s in
-                            SkillRow(s: s, selected: store.selection == s.id) { store.selection = s.id; listFocus = true }
-                                .id(s.id)
+                        ForEach(sec.rows) { r in
+                            GroupRow(row: r) { store.selection = $0; listFocus = true }.id(r.id)
                         }
                     }
                 }
                 .padding(.bottom, 4)
                 // 换筛选时清单淡入，不硬切
-                .id(store.filter)
+                .id(ListKey(filter: store.filter, scope: store.scope))
                 .transition(rm ? .identity : .asymmetric(insertion: .opacity, removal: .identity))
             }
-            .animation(rm ? nil : .easeOut(duration: 0.12), value: store.filter)
+            .animation(rm ? nil : .easeOut(duration: 0.12), value: ListKey(filter: store.filter, scope: store.scope))
             .focusable()
             .focusEffectDisabled()
             .focused($listFocus)
-            .onKeyPress(.downArrow) { move(1, flat, proxy); return .handled }
-            .onKeyPress(.upArrow) { move(-1, flat, proxy); return .handled }
-            .onChange(of: store.selection) { _, id in if let id { withAnimation(rm ? nil : .easeOut(duration: 0.15)) { proxy.scrollTo(id) } } }
+            .onKeyPress(.downArrow) { move(1, flat); return .handled }
+            .onKeyPress(.upArrow) { move(-1, flat); return .handled }
+            .onChange(of: store.selection) { _, id in
+                if let r = flat.first(where: { $0.has(id) }) { withAnimation(rm ? nil : .easeOut(duration: 0.15)) { proxy.scrollTo(r.id) } }
+            }
             // 筛选或搜索后，选中项不在列表里时改选第一条，右边详情不会停在一条看不见的 skill 上
-            .onChange(of: store.filter) { keepSelectionVisible() }
+            .onChange(of: ListKey(filter: store.filter, scope: store.scope)) { keepSelectionVisible() }
             .onChange(of: store.search) { keepSelectionVisible() }
+            .onChange(of: store.onlyOff) { keepSelectionVisible() }
         }
         .padding(8)
         .background(TrayFace())
     }
 
-    func move(_ d: Int, _ flat: [SkillItem], _ proxy: ScrollViewProxy) {
+    struct ListKey: Hashable { let filter: AppStore.ListFilter, scope: AppStore.Scope }
+
+    var emptyText: String {
+        if store.scanning { return L("正在扫描…") }
+        if !query.isEmpty { return L("没找到。换个词试试") }
+        if store.onlyOff { return L("没有停用的 Skill") }
+        switch store.scope {
+        case .own: return L("这里没有你自己装的 Skill。工具自带的在「工具自带」里")
+        case .bundled: return L("这里没有工具自带的 Skill")
+        case .all: return L("这里还没有 Skill")
+        }
+    }
+
+    func move(_ d: Int, _ flat: [Row]) {
         guard !flat.isEmpty else { return }
-        let i = flat.firstIndex { $0.id == store.selection } ?? (d > 0 ? -1 : flat.count)
-        store.selection = flat[min(max(i + d, 0), flat.count - 1)].id
+        let i = flat.firstIndex { $0.has(store.selection) } ?? (d > 0 ? -1 : flat.count)
+        store.selection = flat[min(max(i + d, 0), flat.count - 1)].lead.id
+    }
+}
+
+/// 列表里的一行。只有一份时就是普通的一行；有好几份时可以展开，逐处查看和开关
+struct GroupRow: View {
+    @EnvironmentObject var store: AppStore
+    let row: AppStore.ListRow
+    let select: (String) -> Void
+    @State private var open = false
+    @State private var hover = false
+    @Environment(\.accessibilityReduceMotion) private var rm
+
+    var body: some View {
+        if row.group.copies.count == 1 {
+            SkillRow(s: row.lead, tools: row.group.tools, selected: row.has(store.selection)) { select(row.lead.id) }
+        } else { many }
+    }
+
+    var many: some View {
+        let s = row.lead, copies = row.group.copies, tools = row.group.tools
+        return VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text(s.name).font(T.mono(13)).tracking(-0.1).foregroundStyle(T.ink).lineLimit(1).truncationMode(.middle).layoutPriority(1)
+                        if copies.contains(where: { store.newIDs.contains($0.id) }) { Chip(L("新"), .orange) }
+                        if row.group.hasVariants { Chip(L("版本不一"), .amber) }
+                        else if copies.contains(where: { store.kinds($0).contains(.duplicate) }) { Chip(L("重复"), .amber) }
+                    }
+                    Text(L("%@ 份", copies.count) + " · " + (store.intro(s)?.oneLiner ?? (s.description.isEmpty ? L("（没有描述）") : s.description)))
+                        .font(T.ui(12)).foregroundStyle(T.ink2).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ToolStack(tools: tools)
+                if tools.contains(where: \.isScored) { Readout(value: row.last90) }
+                Button { withAnimation(rm ? nil : .easeOut(duration: 0.18)) { open.toggle() } } label: {
+                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .key(height: 24, square: true)
+                .help(open ? L("收起") : L("看每一份在哪")).accessibilityLabel(open ? L("收起") : L("看每一份在哪"))
+            }
+            .padding(.horizontal, 12).frame(height: 52)
+            .contentShape(Rectangle())
+            .onTapGesture { select(s.id) }
+            if open {
+                VStack(spacing: 0) { ForEach(copies) { copy($0) } }
+                    .padding(.horizontal, 6).padding(.bottom, 6)
+            }
+        }
+        .background(StripFace(selected: row.has(store.selection), hovering: hover))
+        .onHover { hover = $0 }
+        .padding(.horizontal, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(row.has(store.selection) ? .isSelected : [])
+    }
+
+    func copy(_ s: SkillItem) -> some View {
+        let on = store.selection == s.id
+        return HStack(spacing: 8) {
+            ToolIcon(tool: s.tool, size: 18, custom: store.isCustom(s.tool))
+            Text(s.tool.fullName).font(T.ui(12, .medium)).foregroundStyle(T.ink).lineLimit(1).frame(width: 92, alignment: .leading)
+            Text(Fmt.home(s.path)).font(T.mono(11, .medium)).foregroundStyle(T.ink3).lineLimit(1).truncationMode(.head)
+                .frame(maxWidth: .infinity, alignment: .leading).help(s.path)
+            SwitchOrNote(s: s)
+        }
+        .padding(.horizontal, 6).frame(height: 30)
+        .background(RoundedRectangle(cornerRadius: 6).fill(T.org.opacity(on ? 0.14 : 0)))
+        .contentShape(Rectangle())
+        .onTapGesture { select(s.id) }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// 行尾：能开关的给开关；自带的给一把锁；其余注明没有开关
+struct SwitchOrNote: View {
+    @EnvironmentObject var store: AppStore
+    let s: SkillItem
+    var body: some View {
+        if s.canToggle {
+            Toggle(L("启用 %@", s.name), isOn: Binding(get: { s.isActive }, set: { _ in store.toggle(s) }))
+                .toggleStyle(SlideToggleStyle()).labelsHidden().disabled(s.symlinkBroken)
+        } else if !s.canDelete {
+            Image(systemName: "lock").font(.system(size: 11, weight: .semibold)).foregroundStyle(T.ink3).frame(width: 36)
+                .help(L("只能看，不能删改")).accessibilityLabel(L("只能看，不能删改"))
+        } else {
+            Text(L("没有开关")).font(T.ui(10, .medium)).foregroundStyle(T.ink3).fixedSize()
+                .help(L("%@ 没有单个 Skill 的开关。不想用可以移到回收站", s.tool.fullName))
+        }
     }
 }
 
 struct SkillRow: View {
     @EnvironmentObject var store: AppStore
     let s: SkillItem
+    var tools: [Tool] = []
     let selected: Bool
     let select: () -> Void
     @State private var hover = false
@@ -205,9 +320,9 @@ struct SkillRow: View {
                     .font(T.ui(12)).foregroundStyle(T.ink2).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Readout(value: store.use(s).last90)
-            Toggle(L("启用 %@", s.name), isOn: Binding(get: { s.isActive }, set: { _ in store.toggle(s) }))
-                .toggleStyle(SlideToggleStyle()).labelsHidden().disabled(s.symlinkBroken)
+            ToolStack(tools: tools.isEmpty ? [s.tool] : tools)
+            if s.tool.isScored { Readout(value: store.use(s).last90) }
+            SwitchOrNote(s: s)
         }
         .padding(.horizontal, 12)
         .frame(height: 52)
@@ -224,12 +339,15 @@ struct SkillRow: View {
     }
 
     @ViewBuilder func tags(_ card: IntroCard?) -> some View {
-        let kinds = Set(store.report.findings.filter { $0.targets.contains(s.id) || ($0.kind == .duplicate && $0.skillIDs.contains(s.id)) }.map(\.kind))
+        let kinds = store.kinds(s)
         if s.symlinkBroken { Chip(L("已失效"), .red) }
+        else if store.newIDs.contains(s.id) { Chip(L("新"), .orange) }
         else if kinds.contains(.duplicate) { Chip(L("重复"), .amber) }
         else if kinds.contains(.removable) { Chip(L("建议停用"), .red) }
         else if s.source == .plugin { Chip(L("插件 · 整体开关")) }
         else if s.source == .system { Chip(L("%@ 内置", s.tool.label)) }
+        else if s.source == .synced { Chip(L("账号同步")) }
+        else if !s.sharedWith.isEmpty { Chip(L("多个工具共用")) }
         else if card?.origin == "自己写的" { Chip(L("自己写的"), .orange) }
         else if let m = s.managedBy { Chip(L("由 %@ 安装", m)) }
     }
@@ -240,6 +358,7 @@ struct SkillRow: View {
 struct SkillDetailView: View {
     @EnvironmentObject var store: AppStore
     let s: SkillItem
+    var group: SkillGroup?
     var compact = false
     @State private var showRaw = false
 
@@ -251,7 +370,8 @@ struct SkillDetailView: View {
                 HStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 0) {
-                            Text(s.tool == .claude ? "Claude Code" : "Codex").font(T.ui(11, .semibold)).foregroundStyle(Color(hex: 0xFF8A3D))
+                            ToolIcon(tool: s.tool, size: 16, custom: store.isCustom(s.tool)).padding(.trailing, 6)
+                            Text(s.tool.fullName).font(T.ui(11, .semibold)).foregroundStyle(Color(hex: 0xFF8A3D))
                             MonoLabel(" · \(s.source.label)", color: T.lcdDim, tracking: 1.6)
                         }
                         Text(s.name).font(T.mono(24, .bold)).tracking(-0.4).foregroundStyle(.white)
@@ -275,6 +395,10 @@ struct SkillDetailView: View {
                             MonoLabel(L("调用次数"), color: T.lcdDim, tracking: 1.6)
                             if s.tool == .codex { InfoTip(text: L("Codex 没有专门的调用记录，按 AI 读取 SKILL.md 的次数算，可能偏高。"), color: T.lcdDim) }
                         }
+                        if !s.tool.isScored {
+                            Text(L("%@ 不记录调用次数，这里不显示数字。", s.tool.fullName)).font(T.ui(12)).lineSpacing(3).foregroundStyle(T.lcdText)
+                                .fixedSize(horizontal: false, vertical: true).padding(.top, 12)
+                        } else {
                         let big = u.last90 >= 10_000 ? Fmt.k(u.last90) : "\(u.last90)"
                         let on = u.last90 == 0 ? Color(hex: 0x6A665F) : Color(hex: 0xFF8A3D)
                         let unit = Text(L("次\n90 天")).font(T.mono(10)).tracking(T.trk(1)).lineSpacing(3).foregroundStyle(T.lcdDim).fixedSize()
@@ -291,11 +415,12 @@ struct SkillDetailView: View {
                             splitCell(L("累计"), "\(u.total)")
                             splitCell(L("最近"), u.last.map(Fmt.ago) ?? "—")
                         }
+                        }
                     }
                     .padding(.horizontal, 20).padding(.vertical, 16)
                     .frame(width: compact ? 176 : 270, alignment: .leading)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(L("近 90 天调用 %@ 次，累计 %@ 次", u.last90, u.total))
+                    .accessibilityLabel(s.tool.isScored ? L("近 90 天调用 %@ 次，累计 %@ 次", u.last90, u.total) : L("%@ 不记录调用次数，这里不显示数字。", s.tool.fullName))
                 }
                 .frame(height: 176)
             }
@@ -307,8 +432,12 @@ struct SkillDetailView: View {
             .background(CapFace(radius: T.rPanel))
 
             HStack(spacing: 8) {
-                Toggle(L("启用"), isOn: Binding(get: { s.isActive }, set: { _ in store.toggle(s) }))
-                    .toggleStyle(SlideToggleStyle()).labelsHidden().disabled(s.symlinkBroken)
+                if s.canToggle {
+                    Toggle(L("启用"), isOn: Binding(get: { s.isActive }, set: { _ in store.toggle(s) }))
+                        .toggleStyle(SlideToggleStyle()).labelsHidden().disabled(s.symlinkBroken)
+                } else {
+                    Image(systemName: s.canDelete ? "minus.circle" : "lock").font(.system(size: 12, weight: .semibold)).foregroundStyle(T.ink3)
+                }
                 Text(stateText).font(T.ui(13, .semibold)).foregroundStyle(T.ink).lineLimit(1).minimumScaleFactor(0.8).fixedSize(horizontal: true, vertical: false).padding(.leading, 4)
                 Spacer(minLength: 8)
                 Button(compact ? "Finder" : L("在 Finder 中显示")) { store.reveal(s) }.key().disabled(s.symlinkBroken).help(L("在 Finder 中显示"))
@@ -322,10 +451,23 @@ struct SkillDetailView: View {
     }
 
     var stateText: String {
+        if !s.canToggle { return s.canDelete ? L("没有开关") : L("只能看，不能删改") }
         switch s.state {
         case .enabled: return s.togglesWholePlugin ? L("已启用（整个插件）") : L("已启用")
         case .disabled: return L("已停用")
         case .pluginOff: return L("插件已停用")
+        }
+    }
+
+    /// 只能看的原因，按来源各说各的
+    var readOnlyWhy: String? {
+        guard !s.canDelete else { return nil }
+        switch s.source {
+        case .bundled: return L("这是 %@ 自带的。删掉或改动，它下次更新会装回来，也可能出错，所以只能看。", s.tool.fullName)
+        case .synced: return L("这是账号同步到本机的，改了会被云端覆盖，所以只能看。要增减请到 %@ 里操作。", s.tool.fullName)
+        case .folder: return L("这是深度查找在文件夹里找到的，Skill Mini 只显示位置，不动它。")
+        case .personal: return L("这个文件夹是指向别处的快捷方式，Skill Mini 不动它。")
+        default: return nil
         }
     }
 
@@ -345,6 +487,16 @@ struct SkillDetailView: View {
         let n = s.description.count
         VStack(alignment: .leading, spacing: 16) {
             // 提示
+            if let why = readOnlyWhy { HintLine(text: why) }
+            if !s.sharedWith.isEmpty {
+                HintLine(text: L("放在 ~/.agents/skills，由 %@ 共用。移走后它们都用不了。", ([s.tool] + s.sharedWith).map(\.fullName).joined(separator: Loc.listGap)), led: T.amb)
+            } else if s.canDelete, !s.canToggle {
+                HintLine(text: L("%@ 没有单个 Skill 的开关。不想用可以移到回收站", s.tool.fullName))
+            }
+            if let g = group, g.copies.count > 1 {
+                HintLine(text: g.hasVariants ? L("一共有 %@ 份，内容不完全一样。现在看的是其中一份，点左边的箭头看其他的。", g.copies.count)
+                         : L("一共有 %@ 份，说明文件都相同。点左边的箭头看每一份在哪。", g.copies.count))
+            }
             if s.togglesWholePlugin { HintLine(text: L("插件里的 Skill 不能单独开关，只能整个插件「%@」一起开关。", s.plugin ?? "")) }
             if let m = s.managedBy { HintLine(text: L("这个 Skill 是 %@ 装进来的。移到回收站后，%@ 下次升级可能又把它装回来；不想用它，停用更稳。", m, m), led: T.amb) }
             if s.state == .disabled {

@@ -29,11 +29,11 @@ struct SideIcon: View {
         let side = size * 72 / 64
         ZStack {
             switch name {
-            case "cc", "cx":
+            case "cc", "cx", "ag", "gen", "gen-dash":
                 layer("base")
                 ZStack {
                     layer("body")
-                    if name == "cc" { layer("spark", Motion.spark) } else { layer("cursor", Motion.blink) }
+                    if name == "cc" { layer("spark", Motion.spark) } else if name == "cx" { layer("cursor", Motion.blink) }
                     layer("led", Motion.blink)
                 }
                 .modifier(Mover(spec: Motion.hop, side: side, tick: tick, full: full))

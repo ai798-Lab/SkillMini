@@ -3,7 +3,21 @@
 All notable changes to Skill Mini are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 Skill Mini 每个版本的主要变化都记在这里，版本号遵循语义化版本。
 
-## [Unreleased] / 未发布
+## [0.3.0] - 2026-12-22
+
+### Added / 新增
+- Finds skills from every AI tool on your Mac, not just Claude Code and Codex: Antigravity, Cursor, Trae, Gemini CLI, Kimi, Qoder and more. A quick scan runs first, then a background search picks up tools it doesn't know yet.
+  找出这台 Mac 上所有 AI 工具的 Skill，不只是 Claude Code 和 Codex：Antigravity、Cursor、Trae、Gemini CLI、Kimi、Qoder 等。先快扫，再在后台补查没登记过的工具。
+- Tools in the sidebar, and three views: Mine, Bundled, All. Bundled skills are read-only. Identical copies in several tools are merged into one row you can expand.
+  侧栏按工具查看；分「我装的 / 工具自带 / 全部」三档。自带的只能看。同一个 Skill 装在多个工具里时合并成一行，可展开看每一份。
+- Settings › Search: optional deep search of Documents, Desktop, Downloads and iCloud Drive (off by default), add your own folders, and a list of every ignored location with the reason.
+  设置 › 查找：可选的深度查找（默认关闭，查文稿、桌面、下载、iCloud 云盘）、手动添加文件夹、已忽略的位置及原因。
+
+### Changed / 改进
+- Checkup now opens with the combined score and one score each for Claude Code and Codex. Other tools are only checked for duplicates and long descriptions, stay folded into one line, and are not scored.
+  体检首页先给合并总分和 Claude Code、Codex 两个分项。其他工具只查重复和描述太长，不打分，默认收成一行。
+- Deleting a skill that several tools share now names every tool affected.
+  删除多个工具共用的 Skill 前，会列出受影响的工具。
 
 ## [0.2.1] - 2026-12-21
 

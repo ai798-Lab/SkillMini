@@ -196,7 +196,7 @@ public struct HealthCheck {
         }
         // c. 人工整理的功能重叠组
         for og in overlaps {
-            for tool in Tool.allCases {
+            for tool in Tool.scored {
                 let members = active.filter { s in s.tool == tool && (og.members.contains(s.name) || og.members.contains(s.dirName)) }
                 guard members.count > 1 else { continue }
                 let keep = pickKeeper(members)
@@ -210,7 +210,7 @@ public struct HealthCheck {
             }
         }
         // d. 描述高度相似（自动发现）：只取「互为最像」且相似度 ≥ 60% 的一对，不做传递合并
-        for tool in Tool.allCases {
+        for tool in Tool.scored {
             let pool = active.filter { $0.tool == tool && !grouped.contains($0.id) && $0.description.count > 40 }
             let toks = pool.map { Self.tokens($0.description) }
             var best: [Int: (Double, Int)] = [:]
@@ -313,6 +313,49 @@ public struct HealthCheck {
                             score: score(active: active, findings: findings, budgets: bs))
     }
 
+    // MARK: - 按工具
+
+    /// 单个工具的体检。Claude Code、Codex 打分；其他工具不知道额度规则、也数不到调用次数，
+    /// 只列重复和过长，不打分，也不说「没用过」。
+    public func report(for tool: Tool) -> (report: HealthReport, scored: Bool) {
+        var one = self
+        one.skills = skills.filter { $0.tool == tool }
+        if tool.isScored {
+            var r = one.run()
+            r.budgets = r.budgets.filter { $0.tool == tool }
+            return (r, true)
+        }
+        // 别的工具也在用的那份不能当「多余的」移走
+        let all = skills
+        return (HealthReport(findings: one.basics { s in
+            !s.sharedWith.isEmpty || ToolDiscovery.dependents(of: s, in: all).contains { $0.tool != tool }
+        }, budgets: []), false)
+    }
+
+    func basics(inUse: (SkillItem) -> Bool) -> [Finding] {
+        // 工具自带的用户动不了，不拿来提示
+        let active = skills.filter { $0.isActive && !$0.symlinkBroken }
+        var out: [Finding] = []
+        for (_, g) in Dictionary(grouping: active, by: { $0.name.lowercased() }) where Set(g.map(\.realPath)).count > 1 && g.contains(where: \.canDelete) {
+            let same = Set(g.map(\.hash)).count == 1
+            let keep = g.first { !$0.canDelete } ?? g.min { $0.path < $1.path }!
+            // 内容不同时说不准哪份是新的，只提醒，不替用户挑
+            let others = same ? g.filter { $0.id != keep.id && $0.canDelete && !inUse($0) } : []
+            out.append(Finding(
+                id: (same ? "dup-same|" : "dup-name|") + g.map(\.id).sorted().joined(separator: ","), kind: .duplicate,
+                title: keep.name,
+                reason: (same ? L("有 %@ 份一模一样的。", g.count) : L("有 %@ 个不同版本。", g.count)) + Loc.sentenceGap
+                    + (same ? L("说明文件完全相同，留一份就够。") : L("名字一样但内容不同，AI 可能调到旧版本。打开看看留哪一份。")),
+                skillIDs: g.map(\.id), targets: others.map(\.id), action: others.isEmpty ? .none : .delete, warning: nil))
+        }
+        for s in active where s.canDelete && s.description.count > Self.longThreshold {
+            out.append(Finding(id: "long|\(s.id)", kind: .tooLong, title: s.name,
+                reason: L("描述有 %@ 字符，偏长。每次开对话都要先读一遍，建议压到 300 字以内，细节挪进正文。", s.description.count),
+                skillIDs: [s.id], targets: [s.id], action: .none, warning: nil))
+        }
+        return out.filter { !ignored.contains($0.id) }.sorted { $0.title.lowercased() < $1.title.lowercased() }
+    }
+
     // MARK: - 总分
 
     /// 总分按「全部发现」算，不受「忽略」影响：忽略只是不再提示，问题本身还在。
@@ -368,7 +411,7 @@ public struct HealthCheck {
     // MARK: - 额度
 
     func budgets(_ active: [SkillItem]) -> [BudgetInfo] {
-        Tool.allCases.map { t in
+        Tool.scored.map { t in
             let list = active.filter { $0.tool == t && $0.source != .project }
             let used = list.reduce(0) { $0 + Self.listingCost($1) }
             let note = t == .claude
@@ -396,11 +439,12 @@ public struct HealthCheck {
 
     func where_(_ s: SkillItem) -> String {
         switch s.source {
-        case .personal: return L("%@ 里的那份", s.tool == .claude ? "~/.claude/skills" : "~/.codex/skills")
+        case .personal: return L("%@ 里的那份", (s.path as NSString).deletingLastPathComponent.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
         case .agents: return L("%@ 里的那份", "~/.agents/skills")
         case .plugin: return L("插件「%@」里的那份", s.plugin ?? "")
         case .system: return L("内置的那份")
         case .project: return L("项目里的那份")
+        case .bundled, .synced, .folder: return L("%@ 自带的那份", s.tool.label)
         }
     }
 

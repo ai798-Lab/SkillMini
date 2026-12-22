@@ -1,6 +1,6 @@
 # Skill Mini
 
-**A free Mac app to manage and health-check your Claude Code and Codex skills. Local-first.**
+**A free Mac app to manage the skills of every AI tool you use, and health-check Claude Code and Codex. Local-first.**
 
 [中文说明](README.zh-CN.md)
 
@@ -13,12 +13,14 @@ The more skills you install, the more of the model's context their descriptions 
 ![All skills](docs/screenshots/skills.png)
 
 
-- **Checkup** (the first page): how many skills you have, how much context their descriptions take, and a grade (Clean / Crowded / Overloaded / Maxed out). Suggestions in four groups — safe to remove, duplicates, descriptions too long, worth keeping — each with a reason. Fix it in one click or ignore it.
+- **Every AI tool**: finds skills from Claude Code, Codex, Antigravity, Cursor, Trae, Gemini CLI, Kimi, Qoder and more, then searches in the background for tools it doesn't know yet. Browse by tool, or switch between Mine, Bundled and All. Identical copies in several tools show as one row. Skills bundled with a tool are read-only.
+- **Checkup** (the first page): a combined score, plus one each for Claude Code and Codex (Clean / Crowded / Overloaded / Maxed out). Open one to see how many skills you have and how much context their descriptions take. Suggestions in four groups — safe to remove, duplicates, descriptions too long, worth keeping — each with a reason. Fix it in one click or ignore it. Other tools are only checked for duplicates and long descriptions, and are not scored.
 - **All skills**: an intro card for each skill (what it does, what it produces, how to call it, dependencies, source), plus usage counts (last 90 days / all time / last used). Sort by usage to find the ones you never call.
-- **Turn on / off** with the official switches, files untouched:
+- **Turn on / off** (Claude Code and Codex) with the official switches, files untouched:
   - Claude Code: `skillOverrides` in `~/.claude/settings.json`
   - Codex: `[[skills.config]] enabled = false` in `~/.codex/config.toml`
   - Plugin skills switch with their plugin (`enabledPlugins` / `[plugins."x"]`).
+- **Search settings**: optional deep search of Documents, Desktop, Downloads and iCloud Drive (off by default), your own folders, and a list of ignored locations with reasons.
 - **Delete** to Skill Mini's own recycle bin, restorable for 30 days. Symlinked skills only lose the link.
 - **Undo** after every action.
 - **Install** from a GitHub URL, a local folder, `.zip` or `.skill`. Before installing it checks for duplicates, description length and name clashes.
@@ -70,7 +72,7 @@ Set `SKILLMINI_DATA_DIR` to the repo folder while developing to see edits to `in
 - Claude Code keeps session logs for about 50 days, so "last 90 days" for Claude covers only that window.
 - Codex has no dedicated invocation log; usage is counted from reads of `SKILL.md`, which can run high for plugins that load every turn.
 - Context budget is an estimate (about 8,000 characters for both tools).
-- Skills that come with Claude desktop accounts (such as `design:` or `anthropic-skills:`) are managed by the account and not shown.
+- Skills that come with Claude desktop accounts (such as `design:` or `anthropic-skills:`) are managed by the account, so they are shown read-only.
 - Intro cards are written in Chinese for now (60 popular public skills). Skills without a card show their own description.
 
 ## Privacy

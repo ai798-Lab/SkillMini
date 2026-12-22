@@ -70,11 +70,11 @@ public final class Installer: @unchecked Sendable {
             var checks: [String] = []
             var dup = false
             var blocking: [Tool: String] = [:]
-            if !Self.isSafeSource(dir) { for t in Tool.allCases { blocking[t] = L("文件夹里有快捷方式（符号链接），为安全起见不安装") } }
+            if !Self.isSafeSource(dir) { for t in Tool.scored { blocking[t] = L("文件夹里有快捷方式（符号链接），为安全起见不安装") } }
             if desc.isEmpty { checks.append(L("没有描述：装上后 AI 不知道什么时候用它")) }
             if desc.count > HealthCheck.claudePerEntryCap { checks.append(L("描述 %@ 字符，超过 Claude 单条 1,536 上限，会被截断", desc.count)) }
             else if desc.count > HealthCheck.longThreshold { checks.append(L("描述 %@ 字符，偏长，会多占清单额度", desc.count)) }
-            for t in Tool.allCases {
+            for t in Tool.scored {
                 if FS.lexists(targetRoot(t) + "/" + dirName) { blocking[t] = blocking[t] ?? L("已经有同名文件夹「%@」", dirName) }
                 let same = installed.filter { $0.tool == t && $0.hash == hash }
                 if same.first != nil || installed.contains(where: { $0.tool == t && $0.name == name }) { dup = true }

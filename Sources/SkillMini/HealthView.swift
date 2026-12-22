@@ -52,7 +52,20 @@ extension FindingKind: Identifiable {
     }
 }
 
+/// 体检：先看总览，点进去看合并总分或单个工具
 struct HealthView: View {
+    @EnvironmentObject var store: AppStore
+    @Environment(\.accessibilityReduceMotion) private var rm
+    var body: some View {
+        Group {
+            if store.healthScope == .overview { HealthOverview() } else { HealthDetail().id(store.healthScope) }
+        }
+        .transition(.opacity)
+        .animation(rm ? nil : .easeOut(duration: 0.12), value: store.healthScope)
+    }
+}
+
+struct HealthDetail: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.accessibilityReduceMotion) private var rm
     @State private var kind: FindingKind = .removable
@@ -68,8 +81,12 @@ struct HealthView: View {
             let narrow = geo.size.width < 940
             let compact = geo.size.width < 1060
             VStack(spacing: 0) {
-                TopBar(title: L("体检"), subtitle: subtitle(narrow)) {
-                    if narrow {
+                TopBar(title: title, subtitle: subtitle(narrow)) {
+                    Button { store.healthScope = .overview } label: {
+                        HStack(spacing: 6) { Image(systemName: "chevron.backward").font(.system(size: 10, weight: .bold)); Text(L("体检")) }
+                    }
+                    .key().keyboardShortcut(.cancelAction)
+                    if narrow, store.shownScored {
                         Button { showRank.toggle() } label: {
                             HStack(spacing: 8) { Image(systemName: "chart.bar.fill").font(.system(size: 10)); Text(L("调用排行")) }
                         }
@@ -81,11 +98,11 @@ struct HealthView: View {
                     GlobalKeys(compact: narrow)
                 }
                 VStack(spacing: 16) {
-                    HeroPanel(clock: clock, narrow: compact)
+                    if store.shownScored { HeroPanel(clock: clock, narrow: compact) } else { NoScorePanel() }
                     cats(compact)
                     HStack(alignment: .top, spacing: 16) {
                         findingList(narrow)
-                        if !narrow { RankPanel(clock: clock).frame(width: 332) }
+                        if !narrow, store.shownScored { RankPanel(clock: clock).frame(width: 332) }
                     }
                     .frame(maxHeight: .infinity)
                 }
@@ -93,28 +110,36 @@ struct HealthView: View {
             }
         }
         .sheet(item: $adopting) { k in AdoptSheet(kind: k).environmentObject(store) }
+        .onAppear { if !store.shownScored { kind = .duplicate }; playScan() }
         .onChange(of: store.scanSerial) { playScan() }
         .onChange(of: rm) { if rm { clock.finish() } }
     }
 
+    /// 不打分的工具只有这两类
+    var kinds: [FindingKind] { store.shownScored ? FindingKind.allCases : [.duplicate, .tooLong] }
+    var title: String {
+        if case .tool(let t) = store.healthScope { return L("%@ 体检", t.fullName) }
+        return L("合并总分")
+    }
+
     func subtitle(_ narrow: Bool) -> String {
         var s = store.scanning ? L("正在扫描…") : (store.lastScanAt.map { L("扫描于 %@", Fmt.time($0)) } ?? L("还没扫描"))
-        if !narrow, let e = store.earliestLog.values.min() { s += L(" · 调用记录自 %@", Fmt.isoDay(e)) }
+        if !narrow, store.shownScored, let e = store.earliestLog.values.min() { s += L(" · 调用记录自 %@", Fmt.isoDay(e)) }
         return s
     }
 
     func playScan() {
         guard !rm else { clock.finish(); return }
-        let pegged = store.report.budgets.contains { Double($0.usedChars) / Double(max($0.budgetChars, 1)) >= 2.2 }
-        clock.play(pegged ? 4400 : (store.report.score.grade == .maxed ? 3400 : 2700))
+        let pegged = store.shown.budgets.contains { Double($0.usedChars) / Double(max($0.budgetChars, 1)) >= 2.2 }
+        clock.play(pegged ? 4400 : (store.shown.score.grade == .maxed ? 3400 : 2700))
     }
 
     // MARK: 四颗分类键帽
 
     func cats(_ narrow: Bool) -> some View {
         HStack(spacing: 16) {
-            ForEach(FindingKind.allCases, id: \.self) { k in
-                let n = store.report.of(k).count
+            ForEach(kinds, id: \.self) { k in
+                let n = store.shown.of(k).count
                 let led: Color? = n == 0 ? nil : (k == .removable ? T.red : (k == .keep ? T.grn : T.amb))
                 Button {
                     guard kind != k else { return }
@@ -144,15 +169,15 @@ struct HealthView: View {
     // MARK: 建议清单
 
     func findingList(_ narrow: Bool) -> some View {
-        let list = store.report.of(kind)
+        let list = store.shown.of(kind)
         let nameW: CGFloat = narrow ? 180 : 196
         return VStack(spacing: 0) {
             HStack(spacing: 12) {
                 MonoLabel("#").frame(width: 24, alignment: .leading)
                 MonoLabel(L("名称")).frame(width: nameW, alignment: .leading)
                 MonoLabel(L("为什么")).frame(maxWidth: .infinity, alignment: .leading)
-                MonoLabel(L("近 90 天调用")).lineLimit(1).minimumScaleFactor(0.6).frame(width: 72, alignment: .trailing).help(L("近 90 天调用"))
-                MonoLabel(L("启用")).minimumScaleFactor(0.6).frame(width: 44, alignment: .trailing).help(L("启用"))
+                MonoLabel(store.shownScored ? L("近 90 天调用") : "").lineLimit(1).minimumScaleFactor(0.6).frame(width: 72, alignment: .trailing).help(L("近 90 天调用"))
+                MonoLabel(store.shownScored ? L("启用") : "").minimumScaleFactor(0.6).frame(width: 44, alignment: .trailing).help(L("启用"))
             }
             .padding(.horizontal, 12).frame(height: 28)
 
@@ -200,7 +225,7 @@ struct HealthView: View {
         case .removable, .duplicate:
             let n = Set(list.filter { $0.action != .none }.flatMap(\.targets)).count
             if n > 0 {
-                Button(kind == .removable ? L("停用这 %@ 个…", n) : L("处理这 %@ 组…", list.count)) { adopting = kind }.key(.orange)
+                Button(kind == .removable ? L("停用这 %@ 个…", n) : L("处理这 %@ 组…", list.filter { $0.action != .none }.count)) { adopting = kind }.key(.orange)
             }
         case .tooLong:
             if let s = list.first.flatMap({ store.item($0.skillIDs[0]) }) {
@@ -213,7 +238,7 @@ struct HealthView: View {
     var actionText: String {
         switch kind {
         case .removable: return L("停用只改配置，不动文件，可以一键撤销")
-        case .duplicate: return L("每组只留一个，其余停用")
+        case .duplicate: return store.shownScored ? L("每组只留一个，其余停用") : L("内容相同的只留一份，多余的移到回收站；内容不同的要你自己挑")
         case .tooLong: return L("描述要手动改短，Skill Mini 不替你改")
         case .keep: return L("这些建议保留，不用处理")
         }
@@ -243,6 +268,188 @@ struct CatKeyStyle: ButtonStyle {
     }
 }
 
+// MARK: - 总览：合并总分 + 每个工具一张卡
+
+struct HealthOverview: View {
+    @EnvironmentObject var store: AppStore
+
+    struct Entry: Identifiable { var id: String { tool.rawValue }; let tool: Tool; let dup: Int, long: Int }
+
+    /// 其他工具里有问题的；没问题的只报个数，不铺出来
+    var others: (total: Int, todo: [Entry]) {
+        let list = store.toolCounts.filter { !$0.key.isScored && $0.value.all > 0 }.keys
+        let todo = list.map { t in
+            let r = store.toolReports[t]
+            return Entry(tool: t, dup: r?.of(.duplicate).count ?? 0, long: r?.of(.tooLong).count ?? 0)
+        }
+        .filter { $0.dup + $0.long > 0 }
+        .sorted { ($1.dup + $1.long, $0.tool.label.lowercased()) < ($0.dup + $0.long, $1.tool.label.lowercased()) }
+        return (list.count, todo)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TopBar(title: L("体检"), subtitle: store.scanning ? L("正在扫描…") : (store.lastScanAt.map { L("扫描于 %@", Fmt.time($0)) } ?? L("还没扫描"))) {
+                GlobalKeys(compact: true)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    score(L("合并总分"), [.claude, .codex], "Claude Code + Codex", store.report, .combined, big: true)
+                    HStack(spacing: 12) {
+                        ForEach(Tool.scored, id: \.self) { t in
+                            score(L("分项"), [t], t.fullName, store.toolReports[t], .tool(t))
+                        }
+                    }
+                    let o = others
+                    if o.total > 0 { otherTools(o.total, o.todo).padding(.top, 8) }
+                }
+                .padding(.init(top: 16, leading: 20, bottom: 20, trailing: 20))
+            }
+        }
+    }
+
+    /// 其他工具默认收成一行，只说有几个要处理
+    @ViewBuilder func otherTools(_ total: Int, _ todo: [Entry]) -> some View {
+        let open = store.healthOthersOpen && !todo.isEmpty
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 10) {
+                LED(color: todo.isEmpty ? T.grn : T.amb)
+                Text(todo.isEmpty ? L("其他工具没有要处理的") : L("另有 %@ 个工具需要处理", todo.count))
+                    .font(T.ui(13, .semibold)).foregroundStyle(T.ink).lineLimit(1)
+                Spacer(minLength: 8)
+                if !todo.isEmpty {
+                    Button { store.healthOthersOpen.toggle() } label: {
+                        HStack(spacing: 6) {
+                            Text(open ? L("收起") : L("展开"))
+                            Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .bold))
+                        }
+                    }
+                    .key(height: 28)
+                }
+            }
+            .padding(.leading, 12).padding(.trailing, 6).frame(height: 40)
+            if open {
+                ForEach(todo) { OtherRow(entry: $0) }
+                Text(L("其他工具只查重复和描述太长，不打分。没问题的不列在这里。"))
+                    .font(T.ui(12)).foregroundStyle(T.ink3).padding(.horizontal, 12).padding(.vertical, 6)
+            }
+        }
+        .padding(6).background(TrayFace())
+    }
+
+    func score(_ tag: String, _ tools: [Tool], _ name: String, _ r: HealthReport?, _ to: AppStore.HealthScope, big: Bool = false) -> some View {
+        let s = r?.score ?? HealthScore()
+        let has = !store.scanning || !store.skills.isEmpty
+        let led: Color = s.grade == .clean ? T.grn : (s.grade == .maxed ? T.red : T.amb)
+        let installed = store.skills.contains { tools.contains($0.tool) }
+        return CardKey(height: big ? 184 : 136, action: { store.healthScope = to }) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 6) {
+                    ForEach(tools, id: \.self) { ToolIcon(tool: $0, size: 20) }
+                    Text(name).font(T.ui(12, .semibold)).foregroundStyle(T.lcdInk).lineLimit(1)
+                    Spacer(minLength: 4)
+                    LCDTag(tag)
+                }
+                if has, installed {
+                    HStack(alignment: .bottom, spacing: 10) {
+                        DotMatrix(text: s.total >= 100 ? "100" : Fmt.pad(s.total), dot: big ? 10 : 6)
+                        LED(color: led)
+                        Text(s.grade.label).font(T.ui(big ? 20 : 13, .bold)).foregroundStyle(Color(hex: 0xFF8A3D)).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .padding(.top, 12)
+                } else {
+                    Text(has ? L("还没有 Skill") : L("正在扫描…")).font(T.ui(13)).foregroundStyle(T.lcdDim).padding(.top, 12)
+                }
+                Spacer(minLength: 8)
+                foot([(L("可以停用"), r?.of(.removable).count ?? 0), (L("重复"), r?.of(.duplicate).count ?? 0), (L("太长"), r?.of(.tooLong).count ?? 0)])
+            }
+        }
+        .accessibilityLabel("\(name)，\(L("健康总分 %@ 分，%@", s.total, s.grade.label))")
+    }
+
+    func foot(_ items: [(String, Int)]) -> some View {
+        HStack(spacing: 12) {
+            ForEach(items, id: \.0) { k, n in
+                HStack(spacing: 4) { Text(k).foregroundStyle(T.lcdDim); Text("\(n)").fontWeight(.bold).foregroundStyle(n > 0 ? T.lcdInk : T.lcdDim) }
+            }
+        }
+        .font(T.mono(11, .medium)).lineLimit(1).minimumScaleFactor(0.7)
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+        .overlay(alignment: .top) { Line().stroke(Color(hex: 0x2A2826), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
+    }
+}
+
+/// 其他工具里要处理的一行，点进去看是哪几条
+private struct OtherRow: View {
+    @EnvironmentObject var store: AppStore
+    let entry: HealthOverview.Entry
+    @State private var hover = false
+    var body: some View {
+        Button { store.healthScope = .tool(entry.tool) } label: {
+            HStack(spacing: 10) {
+                ToolIcon(tool: entry.tool, size: 20, custom: store.isCustom(entry.tool))
+                Text(entry.tool.fullName).font(T.ui(13, .medium)).foregroundStyle(T.ink).lineLimit(1)
+                Spacer(minLength: 8)
+                HStack(spacing: 12) {
+                    if entry.dup > 0 { Text(L("重复 %@", entry.dup)) }
+                    if entry.long > 0 { Text(L("太长 %@", entry.long)) }
+                }
+                .font(T.ui(12)).foregroundStyle(T.ink2).lineLimit(1)
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(T.ink3)
+            }
+            .padding(.horizontal, 12).frame(height: 36)
+            .background(RoundedRectangle(cornerRadius: 8).fill(T.ink.opacity(hover ? 0.07 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+}
+
+/// 能点的液晶卡
+private struct CardKey<Content: View>: View {
+    let height: CGFloat
+    let action: () -> Void
+    @ViewBuilder var content: Content
+    @State private var hover = false
+    @Environment(\.accessibilityReduceMotion) private var rm
+    var body: some View {
+        Button(action: action) {
+            LCDPanel {
+                content.padding(.horizontal, 14).padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: height)
+            }
+            .overlay(RoundedRectangle(cornerRadius: T.rPanel).strokeBorder(T.org, lineWidth: 2).opacity(hover ? 1 : 0))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .animation(rm ? nil : .easeOut(duration: 0.12), value: hover)
+    }
+}
+
+/// 不打分的工具：说清为什么没有分数
+struct NoScorePanel: View {
+    @EnvironmentObject var store: AppStore
+    var body: some View {
+        if case .tool(let t) = store.healthScope {
+            LCDPanel {
+                HStack(spacing: 16) {
+                    ToolIcon(tool: t, size: 40, custom: store.isCustom(t))
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(L("不打分")).font(T.ui(20, .bold)).foregroundStyle(Color(hex: 0xFF8A3D))
+                        Text(L("%@ 没有公开 Skill 清单能放多少，也没有调用记录，所以不算总分，也不判断哪些没用过。这里只列你自己装的 Skill 里重复和描述太长的。", t.fullName))
+                            .font(T.ui(13)).lineSpacing(3).foregroundStyle(T.lcdText).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Button(L("查看它的 Skill")) { store.go(.all, filter: .tool(t)) }.key()
+                }
+                .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
 // MARK: - 顶部液晶屏：总分 / 现状 / 额度
 
 struct HeroPanel: View {
@@ -251,7 +458,7 @@ struct HeroPanel: View {
     let narrow: Bool
     @State private var detail: Int?
 
-    var score: HealthScore { store.report.score }
+    var score: HealthScore { store.shown.score }
 
     var body: some View {
         LCDPanel {
@@ -326,7 +533,7 @@ struct HeroPanel: View {
     /// 一句话结论：现在什么状态、后果、先做什么
     var conclusion: AttributedString {
         let s = score
-        let idle = store.report.of(.removable).count
+        let idle = store.shown.of(.removable).count
         var out = AttributedString("")
         func plain(_ t: String) { out += AttributedString(t) }
         func mark(_ t: String) {
@@ -353,7 +560,7 @@ struct HeroPanel: View {
             return out
         }
         if s.quotaDeduction > 0 {
-            let r = store.report.budgets.map { Double($0.usedChars) / Double(max($0.budgetChars, 1)) }.max() ?? 1
+            let r = store.shown.budgets.map { Double($0.usedChars) / Double(max($0.budgetChars, 1)) }.max() ?? 1
             let pct = Int(((r - 1) * 100).rounded())
             if s.squeezedCount > 0 {
                 marked(r >= 2 ? L("AI 已经看不全你的 Skill：额度超了一倍多，约⟦%@ 个⟧描述被挤掉。", s.squeezedCount)
@@ -368,8 +575,8 @@ struct HeroPanel: View {
         } else {
             plain(L("很清爽：AI 能看全你的每一个 Skill，没有重复，描述长度也合适。"))
         }
-        if idle > 0, store.projected.total > s.total {
-            let p = store.projected
+        if idle > 0, store.shownProjected.total > s.total {
+            let p = store.shownProjected
             space()
             plain(p.grade != s.grade ? L("先停用下面 %@ 个，能回到「%@」。", idle, p.grade.label) : L("先停用下面 %@ 个，能涨到 %@ 分。", idle, p.total))
         } else if s.duplicateDeduction > 0, s.quotaDeduction > 0 {
@@ -423,7 +630,7 @@ struct HeroPanel: View {
     }
 
     var quotaWhy: String {
-        let parts = store.report.budgets.filter { $0.activeCount > 0 }.map { b in
+        let parts = store.shown.budgets.filter { $0.activeCount > 0 }.map { b in
             L("%@ 用了 %@%%", b.tool.label, Int((Double(b.usedChars) / Double(max(b.budgetChars, 1)) * 100).rounded()))
         }
         return L("用量不超额度不扣；超出部分按比例扣，超出一倍扣满 55 分。两个工具都装了的取平均。") + (parts.isEmpty ? "" : L("现在 %@。", parts.joined(separator: L("，"))))
@@ -449,7 +656,7 @@ struct HeroPanel: View {
     }
 
     func lamps(_ tool: Tool) -> [Lamp] {
-        let dup = Set(store.report.of(.duplicate).flatMap(\.skillIDs))
+        let dup = Set(store.shown.of(.duplicate).flatMap(\.skillIDs))
         let len = Dictionary(store.skills.map { ($0.id, $0.description.count) }, uniquingKeysWith: { a, _ in a })
         var out: [Lamp] = []
         var cut = false
@@ -475,7 +682,7 @@ struct HeroPanel: View {
     }
 
     var fieldCol: some View {
-        let sets: [(BudgetInfo, [Lamp])] = store.report.budgets.map { ($0, lamps($0.tool)) }.filter { !$0.1.isEmpty }
+        let sets: [(BudgetInfo, [Lamp])] = store.shown.budgets.map { ($0, lamps($0.tool)) }.filter { !$0.1.isEmpty }
         let total = sets.reduce(0) { $0 + $1.1.count }
         return VStack(alignment: .leading, spacing: 0) {
             MonoLabel(L("AI 看得到的 Skill"), color: T.lcdDim)
@@ -516,7 +723,7 @@ struct HeroPanel: View {
     func fieldHead(_ b: BudgetInfo, out: Int) -> some View {
         let pct = Int((Double(b.usedChars) / Double(max(b.budgetChars, 1)) * 100).rounded())
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(b.tool == .claude ? "Claude Code" : "Codex").font(T.ui(11, .semibold)).foregroundStyle(T.lcdInk)
+            Text(b.tool.fullName).font(T.ui(11, .semibold)).foregroundStyle(T.lcdInk)
             Text(narrow ? "\(pct)%" : L("%@ 个 · 用了 %@ / %@", b.activeCount, Fmt.k(b.usedChars), Fmt.k(b.budgetChars)))
                 .font(T.mono(10, .medium)).foregroundStyle(T.lcdDim)
             if out > 0 {
@@ -660,7 +867,7 @@ struct RankPanel: View {
     var usageNote: String {
         var s = ""
         if let g = store.usageGeneratedAt {
-            let since = Tool.allCases.compactMap { t in store.earliestLog[t].map { L("%@ 记录最早到 %@", t.label, Fmt.day($0)) } }.joined(separator: L("，"))
+            let since = Tool.scored.compactMap { t in store.earliestLog[t].map { L("%@ 记录最早到 %@", t.label, Fmt.day($0)) } }.joined(separator: L("，"))
             s = L("调用次数统计于 %@。%@；更早的记录已被清理，统计不到，实际次数可能更多。", Fmt.day(g), since)
         } else { s = L("还没统计调用次数。") }
         return s + L("Claude 按真正调用 Skill 工具的次数算；Codex 没有专门的调用记录，按 AI 读取 SKILL.md 的次数算，一些插件会在每轮自动读取，次数会偏高。只读本机记录，不上传。")
@@ -742,9 +949,9 @@ struct FindingRow: View {
                 Text(f.title).font(T.mono(13)).tracking(-0.1).foregroundStyle(T.ink).lineLimit(1).truncationMode(.middle)
                     .frame(width: nameW, alignment: .leading).help(f.title)
                 Text(f.reason).font(T.ui(12)).foregroundStyle(T.ink2).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                Readout(value: calls).frame(width: 72, alignment: .trailing)
+                Group { if store.shownScored { Readout(value: calls) } else { Color.clear.frame(height: 1) } }.frame(width: 72, alignment: .trailing)
                 Group {
-                    if let s = single {
+                    if let s = single, s.canToggle {
                         Toggle(L("启用 %@", s.name), isOn: Binding(get: { s.isActive }, set: { _ in store.toggle(s) }))
                             .toggleStyle(SlideToggleStyle()).labelsHidden().disabled(s.symlinkBroken)
                     } else {
@@ -788,7 +995,7 @@ struct FindingRow: View {
                             SkillBadges(s: s)
                             Spacer(minLength: 8)
                             Text(keep ? L("建议保留") : L("建议%@", f.action.label)).font(T.ui(11, .medium)).foregroundStyle(keep ? T.ink : T.ink3)
-                            Readout(value: store.use(s).last90)
+                            if s.tool.isScored { Readout(value: store.use(s).last90) }
                             Button(L("查看详情")) { store.show(s.id) }.key(height: 24)
                         }
                         .padding(.horizontal, 8).frame(height: 36)
@@ -833,7 +1040,7 @@ struct AdoptSheet: View {
     var rows: [Row] {
         var seen = Set<String>()
         var out: [Row] = []
-        for f in store.report.of(kind) where f.action != .none {
+        for f in store.shown.of(kind) where f.action != .none {
             for id in f.targets where !seen.contains(id) {
                 if let s = store.item(id), s.isActive || s.symlinkBroken {
                     seen.insert(id); out.append(Row(skill: s, action: f.action, why: f.title))
@@ -846,7 +1053,9 @@ struct AdoptSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(kind == .duplicate ? L("每组留哪个，其余怎么处理？") : L("要停用哪些？")).font(T.ui(17, .bold)).foregroundStyle(T.ink)
-            Text(L("勾选的会被停用，文件不动。快捷方式失效的会移到回收站，30 天内可以恢复。做完可以按 ⌘Z 撤销。"))
+            Text(rows.allSatisfy { $0.action == .delete }
+                 ? L("勾选的会移到回收站，30 天内可以恢复。做完可以按 ⌘Z 撤销。")
+                 : L("勾选的会被停用，文件不动。快捷方式失效的会移到回收站，30 天内可以恢复。做完可以按 ⌘Z 撤销。"))
                 .font(T.ui(13)).foregroundStyle(T.ink2).lineSpacing(3).padding(.top, 4).padding(.bottom, 16)
             HStack(spacing: 8) {
                 Button(L("全选")) { picked = Set(rows.map(\.id)) }.key(height: 24)
@@ -865,7 +1074,7 @@ struct AdoptSheet: View {
                                     Text(store.intro(r.skill)?.oneLiner ?? r.skill.description).font(T.ui(12)).foregroundStyle(T.ink2).lineLimit(1)
                                 }
                                 Spacer(minLength: 8)
-                                Readout(value: store.use(r.skill).last90)
+                                if r.skill.tool.isScored { Readout(value: store.use(r.skill).last90) }
                                 Chip(r.action.label, r.action == .delete ? .red : .plain)
                             }
                         }
@@ -898,7 +1107,7 @@ struct AdoptSheet: View {
         .alert(L("其中有要移到回收站的"), isPresented: $confirm) {
             Button(L("取消"), role: .cancel) {}
             Button(L("移到回收站"), role: .destructive) { run() }
-        } message: { Text(L("它们会放进回收站，30 天内可以恢复；其余勾选的只是停用。")) }
+        } message: { Text(rows.allSatisfy { !picked.contains($0.id) || $0.action == .delete } ? L("它们会放进回收站，30 天内可以恢复。") : L("它们会放进回收站，30 天内可以恢复；其余勾选的只是停用。")) }
     }
 
     func run() {

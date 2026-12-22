@@ -39,6 +39,7 @@ public final class Actions: @unchecked Sendable {
     }
 
     func setEnabled(_ s: SkillItem, _ on: Bool) throws -> SkillOperation {
+        guard s.canToggle else { throw SkillError.message(L("%@ 没有单个 Skill 的开关，Skill Mini 没有动它", s.tool.label)) }
         if s.source == .plugin {
             guard let key = s.plugin else { throw SkillError.message(L("找不到这个 Skill 所属的插件，可能已经被卸载了。重新扫描一次再试")) }
             return try setPlugin(tool: s.tool, key: key, enabled: on)
@@ -60,6 +61,8 @@ public final class Actions: @unchecked Sendable {
                 return .codexSkill(skillMd: md, from: before, to: true)
             }
             return .codexSkill(skillMd: md, from: before, to: after)
+        default:
+            throw SkillError.message(L("%@ 没有单个 Skill 的开关，Skill Mini 没有动它", s.tool.label))
         }
     }
 
@@ -68,7 +71,8 @@ public final class Actions: @unchecked Sendable {
     public func delete(_ s: SkillItem) throws -> SkillOperation {
         guard s.canDelete else {
             throw SkillError.message(s.source == .plugin ? L("插件里的 Skill 不能单独移走，可以停用整个插件")
-                                     : L("「%@」不能移到回收站，只能停用", s.name))
+                                     : s.canToggle ? L("「%@」不能移到回收站，只能停用", s.name)
+                                     : L("「%@」是 %@ 自带或同步来的，只能查看", s.name, s.tool.label))
         }
         guard isAllowedSkillPath(s.path) else { throw SkillError.message(L("为了安全，Skill Mini 不动这个位置的文件：%@", s.path)) }
         let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss"
@@ -178,6 +182,7 @@ public final class Actions: @unchecked Sendable {
     // MARK: - 内部
 
     func setPlugin(tool: Tool, key: String, enabled: Bool) throws -> SkillOperation {
+        guard tool.isScored else { throw SkillError.message(L("%@ 没有单个 Skill 的开关，Skill Mini 没有动它", tool.label)) }
         let before: Bool
         if tool == .claude {
             before = PluginConfig.claudeEnabledPlugins(env: env)[key] ?? false
@@ -195,7 +200,10 @@ public final class Actions: @unchecked Sendable {
         let name = (p as NSString).lastPathComponent
         guard !name.isEmpty, name != ".", name != "..", !name.hasPrefix(".") else { return false }
         if [env.claudeSkills, env.codexSkills, env.agentsSkills].contains(parent) { return true }
-        return parent.hasSuffix("/.claude/skills")
+        if parent.hasSuffix("/.claude/skills") { return true }
+        // 其他工具：目录本身必须是真文件夹，防止顺着快捷方式动到别处
+        guard !FS.isSymlink(parent) else { return false }
+        return ToolCatalog.isPersonalRoot(parent, home: env.home) || CustomFolders.load(env: env).contains { $0.path == parent }
     }
 
     func appendLog(_ b: OperationBatch) {

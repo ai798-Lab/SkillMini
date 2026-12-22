@@ -5,6 +5,9 @@ Skill Mini is local-first. It has no account, no analytics and no telemetry.
 ## What it reads
 
 - Your skill folders: `~/.claude/skills`, `~/.codex/skills`, `~/.agents/skills`, plugin skill folders, and project-level skill folders it finds.
+- Skill folders of other AI tools (Antigravity, Cursor, Trae, Gemini CLI and so on). To find tools it doesn't know, it looks through folder names in the hidden folders of your home folder, `~/Library/Application Support` and installed apps, and opens only the `SKILL.md` files it finds there. The list of locations is cached in `~/Library/Application Support/SkillMini/discovery.json`.
+- Documents, Desktop, Downloads and iCloud Drive, only if you turn on Deep Search in Settings. It is off by default and needs Full Disk Access, which you grant yourself.
+- Folders you add yourself in Settings.
 - Skill on/off settings: `~/.claude/settings.json` and `~/.codex/config.toml`.
 - Usage counts: local Claude Code and Codex session logs (`~/.claude/projects`, `~/.codex/sessions`, `~/.codex/archived_sessions`). It only looks for skill invocations and keeps **skill names and counts**. The counts are cached in `~/Library/Application Support/SkillMini/usage.json`. Conversation content is not stored or sent anywhere.
 

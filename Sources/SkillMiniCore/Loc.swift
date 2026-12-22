@@ -23,6 +23,8 @@ public enum Loc {
 
     public static var isRTL: Bool { lang == "ar" }
     /// 两句话拼在一起时中间要不要空格：中日文不要，其余语言要
+    /// 并列名单（工具名、Skill 名）的分隔；「、」那个键是接理由用的，在很多语言里译成句号或分号
+    public static var listGap: String { ["zh-Hans", "zh-Hant", "ja"].contains(lang) ? "、" : lang == "ar" ? "، " : ", " }
     public static var sentenceGap: String { ["zh-Hans", "zh-Hant", "ja"].contains(lang) ? "" : " " }
     public static var locale: Locale { Locale(identifier: lang) }
 

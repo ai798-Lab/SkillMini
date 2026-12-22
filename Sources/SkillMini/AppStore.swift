@@ -9,7 +9,10 @@ final class AppStore: ObservableObject {
     lazy var actions = Actions(env: env)
     lazy var installer = Installer(env: env)
 
+    /// Claude Code、Codex 的 Skill：总分、开关、调用次数都只看这两个
     @Published var skills: [SkillItem] = []
+    /// 其他工具的 Skill（只看位置、能移走的能移走）
+    @Published var others: [SkillItem] = []
     @Published var trash: [TrashEntry] = []
     @Published var intros: [String: IntroCard] = [:]
     @Published var usage: [String: SkillUsage] = [:]
@@ -29,6 +32,26 @@ final class AppStore: ObservableObject {
     @Published var tab: MainTab = .health
     @Published var search = ""
     @Published var filter: ListFilter = .all
+    @Published var scope: Scope = .own
+    @Published var onlyOff = false
+    @Published var showIgnored = false
+    /// 体检页停在哪：总览 / 合并总分 / 某个工具
+    @Published var healthScope: HealthScope = .overview
+    /// 体检首页的「其他工具」是否展开；每次打开 App 都从收起开始
+    @Published var healthOthersOpen = false
+    /// 单个工具的体检
+    @Published var toolReports: [Tool: HealthReport] = [:]
+    @Published var toolProjected: [Tool: HealthScore] = [:]
+    /// 每个工具各有几条（合并后）
+    @Published var toolCounts: [Tool: ToolCount] = [:]
+    /// 后台兜底查找
+    @Published var sweeping = false
+    @Published var sweptFolders = 0
+    @Published var newIDs: Set<String> = []
+    @Published var ignoredPlaces: [IgnoredLocation] = []
+    @Published var unreadablePlaces: [String] = []
+    @Published var included: Set<String> = []
+    @Published var customFolders: [CustomFolder] = []
     /// 每扫描完一次加一，体检页据此重放扫描动效
     @Published var scanSerial = 0
     /// 全景屏：每个工具里 AI 读清单的顺序（放得下的在前，被挤掉的在后）
@@ -41,7 +64,27 @@ final class AppStore: ObservableObject {
     @Published var pendingPlugin: SkillItem?
     @Published var pendingDelete: [SkillItem] = []
 
-    enum ListFilter: Hashable { case all, claude, codex, off }
+    enum ListFilter: Hashable { case all, tool(Tool) }
+    /// 我装的 / 工具自带 / 全部
+    enum Scope: Hashable { case own, bundled, all }
+    enum HealthScope: Hashable { case overview, combined, tool(Tool) }
+    struct ToolCount { var own = 0, bundled = 0; var all: Int { own + bundled } }
+
+    /// 列表里的一行：同一个 Skill 的几份合在一起
+    struct ListRow: Identifiable {
+        var id: String { group.id }
+        let group: SkillGroup
+        let own: Bool
+        let last90: Int, total: Int
+        var lead: SkillItem { group.lead }
+        func has(_ id: String?) -> Bool { id != nil && group.copies.contains { $0.id == id } }
+    }
+    private var rowCache: [ListFilter: [ListRow]] = [:]
+    private var byID: [String: SkillItem] = [:]
+    private var kindsByID: [String: Set<FindingKind>] = [:]
+    private var baseHashes: Set<String> = []
+    private var refreshAgain = false
+    lazy var discovery = ToolDiscovery(env: env)
 
     enum MainTab: String, CaseIterable, Identifiable {
         case health, all, trash
@@ -61,6 +104,8 @@ final class AppStore: ObservableObject {
         Loc.load(dir: dataRoot + "/loc")
         lang = Loc.lang
         loadIgnored()
+        included = IncludedLocations.load(env: env)
+        customFolders = CustomFolders.load(env: env)
         reloadStatic()
         refresh(animated: true)
         actions.purgeExpired()
@@ -77,21 +122,114 @@ final class AppStore: ObservableObject {
 
     /// animated：只有启动和用户主动点「重新扫描」才重播扫描动效；停用/删除后的静默刷新不重播
     func refresh(animated: Bool = false) {
-        guard !scanning else { return }
+        guard !scanning else { refreshAgain = true; return }
         scanning = true
-        let scanner = self.scanner
+        let scanner = self.scanner, discovery = self.discovery
         Task.detached {
-            let s = scanner.scanAll()
+            let s = discovery.markShared(scanner.scanAll())
             let t = scanner.scanTrash()
+            let d = discovery.quick()
             await MainActor.run {
                 self.skills = s
+                self.take(d)
                 self.trash = t
                 self.scanning = false
                 self.lastScanAt = Date()
                 self.recompute()
-                if animated { self.scanSerial += 1 }
+                if animated { self.scanSerial += 1; self.sweep() }
+                if self.refreshAgain { self.refreshAgain = false; self.refresh() }
             }
         }
+    }
+
+    private func take(_ d: DiscoveryResult) {
+        others = d.items
+        ignoredPlaces = d.ignored
+        unreadablePlaces = d.unreadable
+    }
+
+    /// 后台把隐藏目录、应用支持、应用包再搜一遍，补上目录表里没有的。不挡操作
+    func sweep() {
+        guard !sweeping else { return }
+        sweeping = true
+        sweptFolders = 0
+        let discovery = self.discovery
+        let deep = DeepSearch.on && DeepSearch.granted
+        let before = Set(others.map(\.id)), toolsBefore = Set(others.map(\.tool))
+        let firstTime = !FS.exists(env.discoveryCache)
+        Task.detached(priority: .utility) {
+            _ = discovery.sweep(deep: deep, progress: { n in
+                Task { @MainActor in if n > self.sweptFolders { self.sweptFolders = n } }
+            })
+            // 搜的这十来秒里用户可能移走过东西，所以按搜到的位置重新列一次
+            let d = discovery.quick()
+            await MainActor.run {
+                self.sweeping = false
+                self.take(d)
+                let fresh = d.items.filter { !before.contains($0.id) }
+                self.newIDs = firstTime ? [] : Set(fresh.map(\.id))
+                self.recompute()
+                if !fresh.isEmpty, self.toast == nil {
+                    let tools = Set(fresh.map(\.tool)).subtracting(toolsBefore).count
+                    let n = SkillGroup.merge(fresh).count
+                    self.toast = tools > 0 ? L("补查完成：新发现 %@ 个工具、%@ 个 Skill", tools, n) : L("补查完成：新发现 %@ 个 Skill", n)
+                }
+            }
+        }
+    }
+
+    // MARK: - 列表
+
+    var allItems: [SkillItem] { skills + others }
+    /// 有 Skill 的工具总数
+    var toolTotal: Int { toolCounts.filter { $0.value.all > 0 && !$0.key.isFolder }.count }
+
+    func rows(_ f: ListFilter) -> [ListRow] {
+        if let r = rowCache[f] { return r }
+        var items = allItems
+        if case .tool(let t) = f { items = items.filter { $0.tool == t || $0.sharedWith.contains(t) } }
+        let out = SkillGroup.merge(items).map { merged -> ListRow in
+            var g = merged
+            // 看某个工具时，先显示它自己的那一份
+            if case .tool(let t) = f { g.copies = g.copies.filter { $0.tool == t } + g.copies.filter { $0.tool != t } }
+            var seen = Set<Tool>(), n = 0, all = 0
+            for s in g.copies where s.tool.isScored && seen.insert(s.tool).inserted { let u = use(s); n += u.last90; all += u.total }
+            return ListRow(group: g, own: g.copies.contains(where: \.isOwn), last90: n, total: all)
+        }
+        rowCache[f] = out
+        return out
+    }
+    func kinds(_ s: SkillItem) -> Set<FindingKind> { kindsByID[s.id] ?? [] }
+
+    // MARK: - 体检页当前显示的那一份
+
+    var shown: HealthReport {
+        if case .tool(let t) = healthScope { return toolReports[t] ?? HealthReport(findings: [], budgets: []) }
+        return report
+    }
+    var shownProjected: HealthScore {
+        if case .tool(let t) = healthScope { return toolProjected[t] ?? HealthScore() }
+        return projected
+    }
+    /// 当前这一页打不打分
+    var shownScored: Bool { if case .tool(let t) = healthScope { return t.isScored }; return true }
+
+    // MARK: - 查找范围
+
+    func setIncluded(_ path: String, _ on: Bool) {
+        if on { included.insert(path) } else { included.remove(path) }
+        do { try IncludedLocations.save(included, env: env) } catch { fail(error.localizedDescription) }
+        refresh()
+    }
+    func addFolder(_ f: CustomFolder) {
+        customFolders.removeAll { $0.path == f.path }
+        customFolders.append(f)
+        saveFolders()
+    }
+    func removeFolder(_ f: CustomFolder) { customFolders.removeAll { $0 == f }; saveFolders() }
+    private func saveFolders() {
+        do { try CustomFolders.save(customFolders, env: env) } catch { fail(error.localizedDescription) }
+        refresh()
     }
 
     func recompute() {
@@ -99,7 +237,29 @@ final class AppStore: ObservableObject {
                              claudeBudgetChars: claudeBudget())
         report = hc.run()
         projected = hc.scoreAfterAdoptingRemovable()
-        listings = Dictionary(uniqueKeysWithValues: Tool.allCases.map { ($0, hc.listing(tool: $0)) })
+        listings = Dictionary(uniqueKeysWithValues: Tool.scored.map { ($0, hc.listing(tool: $0)) })
+
+        let all = allItems
+        byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        baseHashes = Set(skills.map(\.hash).filter { !$0.isEmpty })
+        rowCache = [:]
+        kindsByID = [:]
+        for f in report.findings { for id in f.kind == .duplicate ? f.skillIDs : f.targets { kindsByID[id, default: []].insert(f.kind) } }
+
+        var every = hc
+        every.skills = all
+        let tools = Set(all.map(\.tool)).union(all.flatMap(\.sharedWith))
+        toolReports = [:]; toolProjected = [:]
+        for t in tools.union(Tool.scored) {
+            // Claude、Codex 只按它们自己的扫描结果算，和合并总分同一口径
+            let base = t.isScored ? hc : every
+            toolReports[t] = base.report(for: t).report
+            if t.isScored { var one = hc; one.skills = skills.filter { $0.tool == t }; toolProjected[t] = one.scoreAfterAdoptingRemovable() }
+        }
+        toolCounts = Dictionary(uniqueKeysWithValues: tools.map { t in
+            let r = rows(.tool(t)), own = r.filter(\.own).count
+            return (t, ToolCount(own: own, bundled: r.count - own))
+        })
     }
 
     /// Claude 清单额度估算：200K 上下文 × 1% ≈ 2,000 token ≈ 8,000 字符；
@@ -113,7 +273,12 @@ final class AppStore: ObservableObject {
         return 8000
     }
 
-    func intro(_ s: SkillItem) -> IntroCard? { intros[s.name] ?? intros[s.dirName] }
+    func intro(_ s: SkillItem) -> IntroCard? {
+        guard let c = intros[s.name] ?? intros[s.dirName] else { return nil }
+        // 别的工具里同名的不一定是同一个：内容对得上才用这张卡
+        guard !s.tool.isScored || s.source == .bundled else { return c }
+        return !s.hash.isEmpty && (s.hash == c.sourceHash || baseHashes.contains(s.hash)) ? c : nil
+    }
     func introStale(_ s: SkillItem) -> Bool {
         guard let c = intro(s), !c.sourceHash.isEmpty, !s.hash.isEmpty else { return false }
         // 有任何一个同名副本和卡片指纹一致就不算过期
@@ -124,7 +289,7 @@ final class AppStore: ObservableObject {
         let key = [s.name, s.dirName, String(s.name.split(separator: ":").last ?? "")].first { usage[$0] != nil }
         return key.flatMap { usage[$0]?.forTool(s.tool) } ?? ToolUsage()
     }
-    func item(_ id: String) -> SkillItem? { skills.first { $0.id == id } }
+    func item(_ id: String) -> SkillItem? { byID[id] }
 
     // MARK: - 调用次数
 
@@ -264,7 +429,7 @@ final class AppStore: ObservableObject {
 
     func ignore(_ f: Finding) { ignored.insert(f.id); saveIgnored(); recompute() }
     func ignoreAll(_ k: FindingKind) {
-        let list = report.of(k)
+        let list = shown.of(k)
         guard !list.isEmpty else { return }
         list.forEach { ignored.insert($0.id) }
         saveIgnored(); recompute()
@@ -325,5 +490,21 @@ final class AppStore: ObservableObject {
     func openSkillMd(_ s: SkillItem) {
         NSWorkspace.shared.open(URL(fileURLWithPath: s.path + "/SKILL.md"))
     }
-    func show(_ id: String) { selection = id; tab = .all }
+    /// 从体检页跳到列表里的某一个；被当前筛选挡住时把筛选放开
+    func show(_ id: String) {
+        search = ""; onlyOff = false
+        if !rows(filter).contains(where: { $0.has(id) }) { filter = .all }
+        if let r = rows(filter).first(where: { $0.has(id) }) {
+            if scope == .own && !r.own { scope = .all }
+            if scope == .bundled && r.own { scope = .own }
+        }
+        selection = id; tab = .all
+    }
+
+    /// 移走 s 会影响到的工具：共用这个目录的，加上别处指向它的快捷方式
+    func affected(_ s: SkillItem) -> [Tool] {
+        guard !s.isSymlink else { return [s.tool] }
+        var seen = Set<Tool>()
+        return ([s.tool] + s.sharedWith + ToolDiscovery.dependents(of: s, in: allItems).map(\.tool)).filter { seen.insert($0).inserted }
+    }
 }

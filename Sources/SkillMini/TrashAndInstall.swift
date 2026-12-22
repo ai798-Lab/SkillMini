@@ -71,7 +71,7 @@ struct TrashView: View {
                             Text(Fmt.pad(i + 1)).font(T.mono(11, .medium)).foregroundStyle(T.ink3).frame(width: 24, alignment: .leading)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(t.meta.name).font(T.mono(13)).tracking(-0.1).foregroundStyle(T.ink).lineLimit(1).truncationMode(.middle)
-                                Text(L("%@ 删除 · %@ · %@", Fmt.shortDay(t.meta.at), t.meta.tool == .claude ? "Claude Code" : "Codex", t.meta.source.label))
+                                Text(L("%@ 删除 · %@ · %@", Fmt.shortDay(t.meta.at), t.meta.tool.fullName, t.meta.source.label))
                                     .font(T.ui(12)).foregroundStyle(T.ink2).lineLimit(1)
                             }
                             .frame(width: 212, alignment: .leading)

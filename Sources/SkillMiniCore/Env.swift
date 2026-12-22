@@ -24,6 +24,15 @@ public struct Env: Sendable {
     public var backups: String { appSupport + "/配置备份" }
     public var usageCache: String { appSupport + "/usage.json" }
 
+    public var library: String { home + "/Library/Application Support" }
+    /// 应用安装位置；沙盒 home 只看沙盒里的，不碰真机
+    public var applicationDirs: [String] {
+        home == NSHomeDirectory() ? ["/Applications", home + "/Applications"] : [home + "/Applications"]
+    }
+    public var customFolders: String { appSupport + "/custom-folders.json" }
+    public var includedFile: String { appSupport + "/included-locations.json" }
+    public var discoveryCache: String { appSupport + "/discovery.json" }
+
     public func personalRoot(_ tool: Tool) -> String { tool == .claude ? claudeSkills : codexSkills }
 }
 

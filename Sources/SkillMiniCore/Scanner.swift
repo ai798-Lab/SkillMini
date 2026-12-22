@@ -95,6 +95,7 @@ public final class Scanner: @unchecked Sendable {
                 if SkillToggles.codexDisabled(rules: rules, skillMd: out[i].path + "/SKILL.md", name: out[i].name) {
                     out[i].state = .disabled
                 }
+            default: break
             }
         }
         return out.sorted { a, b in

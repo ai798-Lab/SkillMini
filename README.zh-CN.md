@@ -1,6 +1,6 @@
 # Skill Mini
 
-**免费的 Mac 小工具：管理和体检你的 Claude Code、Codex skill。数据只在本机。**
+**免费的 Mac 小工具：管理你所有 AI 工具里的 skill，给 Claude Code 和 Codex 做体检。数据只在本机。**
 
 [English](README.md)
 
@@ -13,12 +13,14 @@ skill 装得越多，描述占掉的上下文越多，功能也越容易重复�
 ![全部 Skill](docs/screenshots/skills-zh.png)
 
 
-- **体检**（打开就是这一页）：一共多少个 skill、描述占了多少上下文额度，打一个分（清爽 / 有点挤 / 超载 / 爆仓）。建议分四类：可以删、互相重复、描述太长、建议保留，每条写清理由，可以一键处理，也可以忽略。
+- **所有 AI 工具**：找出 Claude Code、Codex、Antigravity、Cursor、Trae、Gemini CLI、Kimi、Qoder 等工具里的 skill，再在后台补查没登记过的工具。可以按工具看，也可以切「我装的 / 工具自带 / 全部」。装在多个工具里的同一个 skill 合并成一行。工具自带的只能看。
+- **体检**（打开就是这一页）：先给合并总分，再给 Claude Code 和 Codex 各一个分（清爽 / 有点挤 / 超载 / 爆仓）。点进去看一共多少个 skill、描述占了多少上下文额度。建议分四类：可以删、互相重复、描述太长、建议保留，每条写清理由，可以一键处理，也可以忽略。其他工具只查重复和描述太长，不打分。
 - **全部 Skill**：每个 skill 一张简介卡（做什么、产出什么、怎么叫它、依赖、来源），加上调用次数（近 90 天 / 历史 / 最近一次）。按次数排序，一眼看出哪些从来不用。
-- **停用 / 启用**：用官方开关，文件不动。
+- **停用 / 启用**（Claude Code 和 Codex）：用官方开关，文件不动。
   - Claude Code：`~/.claude/settings.json` 里的 `skillOverrides`
   - Codex：`~/.codex/config.toml` 里加 `[[skills.config]] enabled = false`
   - 插件里的 skill 跟着插件一起开关（`enabledPlugins` / `[plugins."x"]`）。
+- **查找设置**：可选的深度查找（文稿、桌面、下载、iCloud 云盘，默认关闭）、手动添加文件夹、已忽略的位置和原因。
 - **删除**：放进 Skill Mini 自己的回收站，30 天内可以恢复。快捷方式类 skill 只删链接，真身不动。
 - **撤销**：每次操作后都能撤销。
 - **安装**：支持 GitHub 地址、本地文件夹、`.zip`、`.skill`。装之前先查重复、描述长度和同名冲突。
@@ -70,7 +72,7 @@ open --env SKILLMINI_HOME=/tmp/skillmini-sandbox "dist/Skill Mini.app"
 - Claude Code 的对话记录只保留约 50 天，所以 Claude 的「近 90 天」实际只覆盖这段时间。
 - Codex 没有专门的调用记录，次数按「模型读取 SKILL.md」算；有些插件每轮都会读，次数偏高。
 - 上下文额度是估算值（两边都按约 8,000 字符算）。
-- Claude 桌面版账号自带的插件（`design:`、`anthropic-skills:` 这类）由账号管理，不在这里显示。
+- Claude 桌面版账号自带的插件（`design:`、`anthropic-skills:` 这类）由账号管理，在这里只能看。
 - 简介卡目前只有中文，覆盖 60 个常见的公开 skill；没有简介卡的 skill 显示它自带的描述。
 
 ## 隐私
