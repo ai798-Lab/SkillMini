@@ -2,7 +2,7 @@
 
 **免费的 Mac 小工具：管理你所有 AI 工具里的 skill，给 Claude Code 和 Codex 做体检。数据只在本机。**
 
-[English](README.md)
+[官网](https://skillmini.cc/zh/) · [English](README.md)
 
 ![体检](docs/screenshots/checkup-zh.png)
 

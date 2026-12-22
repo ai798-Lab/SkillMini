@@ -2,7 +2,7 @@
 
 **A free Mac app to manage the skills of every AI tool you use, and health-check Claude Code and Codex. Local-first.**
 
-[中文说明](README.zh-CN.md)
+[Website](https://skillmini.cc) · [中文说明](README.zh-CN.md)
 
 ![Checkup](docs/screenshots/checkup.png)
 
