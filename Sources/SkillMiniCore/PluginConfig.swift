@@ -33,6 +33,21 @@ public enum PluginConfig {
         return out
     }
 
+    /// 桌面版从云端装的插件：不写进 config.toml，以缓存文件夹为准，卸载后 Codex 会自己清掉。
+    /// 开关存在账号里，本机读不到也改不了。
+    static let codexRemoteStore = "openai-curated-remote"
+    static func codexRemotePlugins(env: Env) -> [String] {
+        FS.children(env.codexPluginCache + "/" + codexRemoteStore).map { $0 + "@" + codexRemoteStore }
+    }
+
+    /// 真正会载入的 config.toml 插件：有云端插件时，Codex 不再载入旧商店的那批，这两个自带插件也让位给云端版
+    static func codexLoadedPlugins(env: Env) -> [(String, Bool)] {
+        let remote = Set(codexRemotePlugins(env: env)), all = codexPlugins(env: env)
+        guard !remote.isEmpty else { return all }
+        let replaced = ["sites", "visualize"].filter { remote.contains($0 + "@" + codexRemoteStore) }.map { $0 + "@openai-bundled" }
+        return all.filter { !$0.0.hasSuffix("@openai-curated") && !$0.0.hasSuffix("@" + codexRemoteStore) && !replaced.contains($0.0) }
+    }
+
     // MARK: - 写入
 
     public static func setClaudePlugin(env: Env, key: String, enabled: Bool) throws {

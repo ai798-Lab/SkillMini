@@ -243,7 +243,7 @@ struct MenuPopover: View {
             }
             .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 6).frame(height: 22)
             ForEach(store.plan.items.prefix(3)) { p in
-                PopRow(tool: p.tool, title: title(p), value: p.gain > 0 ? L("涨 %@ 分", p.gain) : L("腾出 %@ 字符", p.chars.formatted())) {
+                PopRow(tool: p.tool, title: title(p), value: p.result) {
                     go { store.start(p) }
                 }
             }
@@ -262,7 +262,7 @@ struct MenuPopover: View {
 
     var usage: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(L("描述占的位置")).font(T.ui(12, .semibold)).foregroundStyle(T.ink).lineLimit(1).padding(.horizontal, 6).frame(height: 22)
+            Text(L("清单占的位置")).font(T.ui(12, .semibold)).foregroundStyle(T.ink).lineLimit(1).padding(.horizontal, 6).frame(height: 22)
             ForEach(Tool.rated.filter { (store.toolCounts[$0]?.all ?? 0) > 0 }, id: \.self) { t in
                 PopRow(tool: t, title: t.fullName, value: "\(store.toolReports[t]?.budgets.first { $0.tool == t }?.percent ?? 0)%") {
                     go { store.healthScope = .tool(t); store.go(.health) }

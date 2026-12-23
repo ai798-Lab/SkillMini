@@ -6,7 +6,7 @@ public enum SkillOperation: Codable, Sendable, Hashable {
     case trash(original: String, folder: String, meta: ParkedMeta)
     /// 从回收站 folder 挪回 original
     case restore(original: String, folder: String, meta: ParkedMeta)
-    /// Claude skillOverrides 某个名字：from/to 为 nil 表示没有这条
+    /// Claude skillOverrides 某个文件夹名（旧记录里可能是 Skill 名）：from/to 为 nil 表示没有这条
     case claudeOverride(name: String, from: String?, to: String?)
     /// Codex [[skills.config]] 针对某个 SKILL.md：nil 表示没有规则
     case codexSkill(skillMd: String, from: Bool?, to: Bool?)
@@ -46,10 +46,11 @@ public final class Actions: @unchecked Sendable {
         }
         switch s.tool {
         case .claude:
-            let before = SkillToggles.claudeOverrides(env: env)[s.name]
+            // Claude 按文件夹名认，不看 SKILL.md 里的 name（两者可以不同）
+            let before = SkillToggles.claudeOverrides(env: env)[s.dirName]
             let after: String? = on ? nil : "off"
-            try SkillToggles.setClaudeOverride(env: env, name: s.name, value: after)
-            return .claudeOverride(name: s.name, from: before, to: after)
+            try SkillToggles.setClaudeOverride(env: env, name: s.dirName, value: after)
+            return .claudeOverride(name: s.dirName, from: before, to: after)
         case .codex:
             let md = s.path + "/SKILL.md"
             let before = SkillToggles.codexRules(env: env).last { $0.path == md }?.enabled
@@ -73,6 +74,10 @@ public final class Actions: @unchecked Sendable {
             throw SkillError.message(s.source == .plugin ? L("插件里的 Skill 不能单独移走，可以停用整个插件")
                                      : s.canToggle ? L("「%@」不能移到回收站，只能停用", s.name)
                                      : L("「%@」是 %@ 自带或同步来的，只能查看", s.name, s.tool.label))
+        }
+        // 扫描之后目录可能换成了快捷方式，动手前再看一眼（恢复不受限，旧版移走的还能放回去）
+        guard !FS.isSymlink((s.path as NSString).deletingLastPathComponent) else {
+            throw SkillError.message(L("「%@」不能移到回收站，只能停用", s.name))
         }
         guard isAllowedSkillPath(s.path) else { throw SkillError.message(L("为了安全，Skill Mini 不动这个位置的文件：%@", s.path)) }
         let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss"

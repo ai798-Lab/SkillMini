@@ -187,6 +187,8 @@ struct RootView: View {
         } message: {
             Text(affected.count > 1
                  ? L("这个文件夹由 %@ 共用，移走后它们都用不了这个 Skill。放进回收站，30 天内可以恢复。", affected.map(\.fullName).joined(separator: Loc.listGap))
+                 : brokenLinks > 0
+                 ? L("有 %@ 个快捷方式指向要移走的原文件，移走后会一起失效。放进回收站，30 天内可以恢复。", brokenLinks)
                  : store.pendingDelete.count == 1 && store.pendingDelete[0].isSymlink
                  ? L("只删这个快捷方式，原文件不动。放进回收站，30 天内可以恢复。")
                  : L("放进 Skill Mini 的回收站，30 天内可以恢复。如果是快捷方式，只删快捷方式本身，原文件不动。"))
@@ -200,6 +202,9 @@ struct RootView: View {
 
     /// 要移走的这一个会影响哪些工具（一次移多个时不逐个列）
     var affected: [Tool] { store.pendingDelete.count == 1 ? store.affected(store.pendingDelete[0]) : [] }
+
+    /// 移走后会跟着失效的快捷方式
+    var brokenLinks: Int { ToolDiscovery.brokenByMoving(store.pendingDelete, in: store.allItems).count }
 
     var pluginTitle: String {
         guard let s = store.pendingPlugin else { return "" }

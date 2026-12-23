@@ -254,14 +254,17 @@ struct StripFace: View {
 // MARK: - 调用次数读数屏
 
 struct Readout: View {
-    let value: Int
+    /// nil = 还没统计过，显示「—」，不能写成 0
+    let count: Int?
+    init(value: Int?) { count = value }
+    var value: Int { count ?? 0 }
     var unit = L("90 天")
     // 数字、灯阵、进度条在从右往左的语言里也保持从左往右，不然数字会倒过来
     var body: some View { ltrBody.environment(\.layoutDirection, .leftToRight) }
     @ViewBuilder var ltrBody: some View {
         let hot = value >= 100
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(value >= 10_000 ? String(format: "%.1fK", Double(value) / 1000) : "\(value)")
+            Text(count == nil ? "—" : value >= 10_000 ? String(format: "%.1fK", Double(value) / 1000) : "\(value)")
                 .font(T.mono(15, .bold)).monospacedDigit()
                 .foregroundStyle(value == 0 ? T.lcdDim : Color(hex: 0xFF8A3D))
                 .shadow(color: value == 0 ? .clear : Color(hex: 0xFF8A3D, a: 0.55), radius: 4)
@@ -277,7 +280,7 @@ struct Readout: View {
                            : AnyShapeStyle(T.lcd)).shadow(.inner(color: .black.opacity(0.8), radius: 2, y: 1)))
                 .background(RoundedRectangle(cornerRadius: 6).fill(Color(l: 0xFFFFFF, d: 0xFFFFFF, la: 0.6, da: 0.06)).offset(y: 1))
         )
-        .accessibilityLabel(L("近 90 天调用 %@ 次", value))
+        .accessibilityLabel(count == nil ? L("还没统计调用次数") : L("近 90 天调用 %@ 次", value))
     }
 }
 

@@ -1,7 +1,8 @@
 import Foundation
 
 /// 单个 skill 的官方停用开关：
-/// - Claude Code：~/.claude/settings.json 的 "skillOverrides": { "<name>": "off" }
+/// - Claude Code：~/.claude/settings.json 的 "skillOverrides": { "<文件夹名>": "off" }，不是 SKILL.md 里的 name
+///   （Claude Code 2.1.260、2.1.354 实测）
 /// - Codex：~/.codex/config.toml 的 [[skills.config]] path = "<SKILL.md 绝对路径>" enabled = false
 public enum SkillToggles {
 

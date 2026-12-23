@@ -12,7 +12,7 @@ public struct Priority: Identifiable, Sendable, Hashable {
     public var targets: [String]
     /// 插件名、Skill 名
     public var name: String
-    /// 处理后清单里能腾出多少字符
+    /// 处理后清单里能腾出多少：Codex 是 token，其他是字符
     public var chars: Int
     public var uses: Int
     /// 没用过、但在用着的插件里，没法单独停的个数
@@ -47,30 +47,31 @@ extension HealthCheck {
         let findings = raw.run().findings
         let active = skills.filter(\.isActive)
         let dups = findings.filter { $0.kind == .duplicate }
-        let budgetOf = { (t: Tool) in t == .claude ? claudeBudgetChars : codexBudgetChars }
 
+        // 原文件和它的快捷方式算一份
+        let realOf = Dictionary(skills.map { ($0.id, $0.realPath) }, uniquingKeysWith: { a, _ in a })
         // 停用一批、改短一批之后的总分。不重跑整套体检，只重算三项扣分
         func total(_ off: Set<String>, _ short: Set<String>) -> Int {
             let left = active.filter { !off.contains($0.id) }
-            func len(_ s: SkillItem) -> Int { short.contains(s.id) ? 300 : s.description.count }
+            func len(_ s: SkillItem) -> Int { short.contains(s.id) ? min(300, s.description.count) : s.description.count }
             let budgets: [(used: Int, budget: Int)] = Tool.scored.filter { t in skills.contains { $0.tool == t } }.map { t in
-                (left.filter { $0.tool == t && $0.source != .project }.reduce(0) { $0 + Self.listingCost($1) - min($1.description.count, Self.claudePerEntryCap) + min(len($1), Self.claudePerEntryCap) }, budgetOf(t))
+                (listingUsed(t, left.filter { $0.tool == t && $0.source != .project }, short: short), budget(t))
             }
-            let lens = left.map(len)
+            let lens = left.filter(readsDescription).map(len)
             return HealthScore.compute(
                 budgets: budgets,
-                duplicateGroups: dups.filter { $0.skillIDs.filter { !off.contains($0) }.count > 1 }.count,
+                duplicateGroups: dups.filter { Set($0.skillIDs.filter { !off.contains($0) }.map { realOf[$0] ?? $0 }).count > 1 }.count,
                 longCount: lens.filter { $0 > Self.longThreshold && $0 <= Self.claudePerEntryCap }.count,
                 truncatedCount: lens.filter { $0 > Self.claudePerEntryCap }.count).total
         }
         let now = total([], [])
-        func cost(_ list: [SkillItem]) -> Int { list.reduce(0) { $0 + Self.listingCost($1) } }
+        func cost(_ list: [SkillItem]) -> Int { list.reduce(0) { $0 + listingCost($1) } }
 
         var out: [Priority] = []
         var over = Set<Tool>()
         for t in Tool.scored {
             let mine = active.filter { $0.tool == t && $0.source != .project }
-            if cost(mine) > budgetOf(t) { over.insert(t) }
+            if listingUsed(t, mine) > budget(t) { over.insert(t) }
             guard hasUsage else { continue }
             // 能单独开关的最小单位：一个插件，或一个 Skill
             let units = Dictionary(grouping: mine.filter(\.canToggle)) { $0.plugin.map { "plugin|" + $0 } ?? $0.id }.values
@@ -78,10 +79,10 @@ extension HealthCheck {
             let all = unused.flatMap { $0 }
             if all.count > 1 {
                 out.append(Priority(id: "idle|\(t.rawValue)", kind: .idle, tool: t, skillIDs: all.map(\.id), targets: unused.map { $0[0].id },
-                                    name: "", chars: cost(all), uses: 0, stuck: idle(t).count - all.count, gain: 0))
+                                    name: "", chars: cost(all), uses: 0, stuck: idle(t).filter(\.canToggle).count - all.count, gain: 0))
             }
             // 占得多、用得少的插件
-            for g in units where g[0].plugin != nil && cost(g) * 4 >= budgetOf(t) {
+            for g in units where g[0].plugin != nil && cost(g) * 4 >= budget(t) {
                 let n = g.reduce(0) { $0 + use($1).last90 }
                 guard n > 0, n <= 5, let key = g[0].plugin else { continue }
                 out.append(Priority(id: "heavy|\(t.rawValue)|\(key)", kind: .heavy, tool: t, skillIDs: g.map(\.id), targets: [g[0].id],
@@ -94,7 +95,7 @@ extension HealthCheck {
             guard let first = hit.first else { continue }
             let long = f.kind == .tooLong
             out.append(Priority(id: f.id, kind: long ? .long : .duplicate, tool: first.tool, skillIDs: f.skillIDs, targets: f.targets, name: first.name,
-                                chars: long ? max(0, cost(hit) - hit.count * (first.name.count + 304)) : cost(hit), uses: 0, finding: f, gain: 0))
+                                chars: long ? cost(hit) - hit.reduce(0) { $0 + listingCost($1, descriptionLimit: 300) } : cost(hit), uses: 0, finding: f, gain: 0))
         }
         func effect(_ p: Priority) -> (Set<String>, Set<String>) {
             p.kind == .long ? ([], Set(p.targets)) : (Set(p.kind == .duplicate ? p.targets : p.skillIDs), [])

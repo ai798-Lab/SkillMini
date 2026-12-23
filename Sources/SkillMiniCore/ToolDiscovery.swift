@@ -187,6 +187,12 @@ public final class ToolDiscovery: @unchecked Sendable {
         return all.filter { $0.id != s.id && $0.realPath == s.realPath }
     }
 
+    /// 移走这一批之后会失效的快捷方式（本身也在这一批里的不算）
+    public static func brokenByMoving(_ list: [SkillItem], in all: [SkillItem]) -> [SkillItem] {
+        let gone = Set(list.map(\.id)), reals = Set(list.filter { !$0.isSymlink }.map(\.realPath))
+        return all.filter { !gone.contains($0.id) && !$0.symlinkBroken && reals.contains($0.realPath) }
+    }
+
     // MARK: - 内部
 
     func catalogRoots() -> [Found] {

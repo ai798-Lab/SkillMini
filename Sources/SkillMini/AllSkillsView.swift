@@ -236,7 +236,7 @@ struct GroupRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 ToolStack(tools: tools)
-                if tools.contains(where: \.isScored) { Readout(value: row.last90) }
+                if tools.contains(where: \.isScored) { Readout(value: store.shownCalls(row.last90)) }
                 Button { withAnimation(rm ? nil : .easeOut(duration: 0.18)) { open.toggle() } } label: {
                     Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(open ? 180 : 0))
                 }
@@ -319,7 +319,7 @@ struct SkillRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             ToolStack(tools: tools.isEmpty ? [s.tool] : tools)
-            if s.tool.isScored { Readout(value: store.use(s).last90) }
+            if s.tool.isScored { Readout(value: store.shownCalls(store.use(s).last90)) }
             SwitchOrNote(s: s)
         }
         .padding(.horizontal, 12)
@@ -342,7 +342,7 @@ struct SkillRow: View {
         else if store.newIDs.contains(s.id) { Chip(L("新"), .orange) }
         else if kinds.contains(.duplicate) { Chip(L("重复"), .amber) }
         else if kinds.contains(.removable) { Chip(L("建议停用"), .red) }
-        else if s.source == .plugin { Chip(L("插件 · 整体开关")) }
+        else if s.source == .plugin { Chip(s.canToggle ? L("插件 · 整体开关") : L("插件")) }
         else if s.source == .system { Chip(L("%@ 内置", s.tool.label)) }
         else if s.source == .synced { Chip(L("账号同步")) }
         else if !s.sharedWith.isEmpty { Chip(L("多个工具共用")) }
@@ -359,6 +359,12 @@ struct SkillDetailView: View {
     var group: SkillGroup?
     var compact = false
     @State private var showRaw = false
+
+    /// 不显示次数的原因；nil = 有数可看
+    func noCalls(_ s: SkillItem) -> String? {
+        if !s.tool.isScored { return L("%@ 不记录调用次数，这里不显示数字。", s.tool.fullName) }
+        return store.usage.isEmpty ? L("还没统计调用次数。") : nil
+    }
 
     var body: some View {
         let card = store.intro(s)
@@ -393,8 +399,8 @@ struct SkillDetailView: View {
                             MonoLabel(L("调用次数"), color: T.lcdDim, tracking: 1.6)
                             if s.tool == .codex { InfoTip(text: L("Codex 没有专门的调用记录，按 AI 读取 SKILL.md 的次数算，可能偏高。"), color: T.lcdDim) }
                         }
-                        if !s.tool.isScored {
-                            Text(L("%@ 不记录调用次数，这里不显示数字。", s.tool.fullName)).font(T.ui(12)).lineSpacing(3).foregroundStyle(T.lcdText)
+                        if let why = noCalls(s) {
+                            Text(why).font(T.ui(12)).lineSpacing(3).foregroundStyle(T.lcdText)
                                 .fixedSize(horizontal: false, vertical: true).padding(.top, 12)
                         } else {
                         let big = u.last90 >= 10_000 ? Fmt.k(u.last90) : "\(u.last90)"
@@ -418,7 +424,7 @@ struct SkillDetailView: View {
                     .padding(.horizontal, 20).padding(.vertical, 16)
                     .frame(width: compact ? 176 : 270, alignment: .leading)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(s.tool.isScored ? L("近 90 天调用 %@ 次，累计 %@ 次", u.last90, u.total) : L("%@ 不记录调用次数，这里不显示数字。", s.tool.fullName))
+                    .accessibilityLabel(noCalls(s) ?? L("近 90 天调用 %@ 次，累计 %@ 次", u.last90, u.total))
                 }
                 .frame(height: 176)
             }
@@ -464,7 +470,10 @@ struct SkillDetailView: View {
         case .bundled: return L("这是 %@ 自带的。删掉或改动，它下次更新会装回来，也可能出错，所以只能看。", s.tool.fullName)
         case .synced: return L("这是账号同步到本机的，改了会被云端覆盖，所以只能看。要增减请到 %@ 里操作。", s.tool.fullName)
         case .folder: return L("这是深度查找在文件夹里找到的，Skill Mini 只显示位置，不动它。")
-        case .personal: return L("这个文件夹是指向别处的快捷方式，Skill Mini 不动它。")
+        case .plugin where s.readOnly: return L("这是 %@ 从云端装的插件，开关在你的账号里，要停用请到 %@ 里操作。", s.tool.fullName, s.tool.fullName)
+        case .personal, .agents:
+            // 整个目录是快捷方式：能停用，不能移走
+            return s.canToggle ? L("它所在的整个文件夹是指向别处的快捷方式，移走会动到原文件，所以只能停用。") : L("这个文件夹是指向别处的快捷方式，Skill Mini 不动它。")
         default: return nil
         }
     }
@@ -495,7 +504,7 @@ struct SkillDetailView: View {
                 HintLine(text: g.hasVariants ? L("一共有 %@ 份，内容不完全一样。现在看的是其中一份，点左边的箭头看其他的。", g.copies.count)
                          : L("一共有 %@ 份，说明文件都相同。点左边的箭头看每一份在哪。", g.copies.count))
             }
-            if s.togglesWholePlugin { HintLine(text: L("插件里的 Skill 不能单独开关，只能整个插件「%@」一起开关。", s.plugin ?? "")) }
+            if s.togglesWholePlugin, !s.readOnly { HintLine(text: L("插件里的 Skill 不能单独开关，只能整个插件「%@」一起开关。", s.plugin ?? "")) }
             if let m = s.managedBy { HintLine(text: L("这个 Skill 是 %@ 装进来的。移到回收站后，%@ 下次升级可能又把它装回来；不想用它，停用更稳。", m, m), led: T.amb) }
             if s.state == .disabled {
                 HintLine(text: L("已停用。只是在 %@ 的设置里关掉了，文件还在原处。", s.tool.label))
@@ -579,7 +588,9 @@ struct SkillDetailView: View {
         }
     }
     func lengthBlock(_ n: Int) -> some View {
-        let over = n > HealthCheck.claudePerEntryCap, long = n > HealthCheck.longThreshold
+        // AI 开对话时读不到描述的（新版 Codex），长一点也没关系
+        let read = store.readsDescription(s)
+        let over = read && n > HealthCheck.claudePerEntryCap, long = read && n > HealthCheck.longThreshold
         return block("05", compact ? L("描述 %@/1,024", n.formatted()) : L("描述长度 · %@ / 1,024", n.formatted())) {
             VStack(spacing: 4) {
                 // 24 格，每格 64 字符，第 16 格 = 1,024，第 24 格 = 1,536

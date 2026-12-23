@@ -53,7 +53,7 @@ public struct BudgetInfo: Sendable, Hashable {
     public var budgetChars: Int
     public var budgetNote: String
     public var activeCount: Int
-    /// true：两个数是 token（Antigravity），不是字符
+    /// true：两个数是 token（Codex、Antigravity），不是字符
     public var inTokens = false
     public var percent: Int { Int((Double(usedChars) / Double(max(budgetChars, 1)) * 100).rounded()) }
 }
@@ -142,7 +142,7 @@ public struct HealthCheck {
     public var overlaps: [OverlapGroup]
     public var ignored: Set<String>
     public var claudeBudgetChars: Int
-    public var codexBudgetChars: Int
+    public var codex: CodexListing
 
     /// Claude Code 单条描述截断上限（官方文档：description + when_to_use 合计 1,536 字符）
     public static let claudePerEntryCap = 1536
@@ -151,10 +151,13 @@ public struct HealthCheck {
     /// Skill 的名称、路径和描述都计入；超出时先挤掉最大的。https://antigravity.google/docs/skills（2026-12-22 核对）
     public static let antigravityBudgetTokens = 20_000
 
+    /// 本机全部 Skill（含其他工具的），用来看哪些原文件被别处的快捷方式用着；不给就只看 skills
+    public var everything: [SkillItem]?
+
     public init(skills: [SkillItem], intros: [String: IntroCard], usage: [String: SkillUsage],
-                overlaps: [OverlapGroup], ignored: Set<String>, claudeBudgetChars: Int = 8000, codexBudgetChars: Int = 8000) {
+                overlaps: [OverlapGroup], ignored: Set<String>, claudeBudgetChars: Int = 8000, codex: CodexListing = CodexListing()) {
         self.skills = skills; self.intros = intros; self.usage = usage; self.overlaps = overlaps
-        self.ignored = ignored; self.claudeBudgetChars = claudeBudgetChars; self.codexBudgetChars = codexBudgetChars
+        self.ignored = ignored; self.claudeBudgetChars = claudeBudgetChars; self.codex = codex
     }
 
     public func intro(_ s: SkillItem) -> IntroCard? { intros[s.name] ?? intros[s.dirName] }
@@ -172,30 +175,36 @@ public struct HealthCheck {
         // a. 同一工具里内容完全相同的多份
         let byToolHash = Dictionary(grouping: active.filter { !$0.hash.isEmpty }) { "\($0.tool.rawValue)|\($0.hash)" }
         for (_, g) in byToolHash where g.count > 1 {
-            let paths = Set(g.map { $0.realPath })
-            // 多个快捷方式指向同一个真身：Claude 只加载一次，不算重复
-            if g[0].tool == .claude && paths.count == 1 && g.allSatisfy({ $0.isSymlink }) { continue }
-            let keep = pickKeeper(g)
-            let others = g.filter { $0.id != keep.id }
+            // 原文件和指向它的快捷方式：Claude（官方文档）和 Codex（0.169.1 实测）都只加载一次，不算重复
+            let copies = Set(g.map(\.realPath)).count
+            guard copies > 1 else { continue }
+            // 别处快捷方式用着的原文件优先留；留不下的只停用，不移走
+            let needed = g.filter(usedByLinks)
+            var keep = original(pickKeeper(g), in: g)
+            if keep.canDelete, !needed.isEmpty { keep = original(pickKeeper(needed), in: g) }
+            let others = g.filter { $0.realPath != keep.realPath }
+            let movable = others.allSatisfy { $0.canDelete && !usedByLinks($0) }
             findings.append(Finding(
                 id: "dup-same|" + g.map(\.id).sorted().joined(separator: ","), kind: .duplicate,
-                title: L("「%@」在 %@ 里装了 %@ 份一模一样的", keep.name, keep.tool.label, g.count),
-                reason: others.allSatisfy(\.canDelete)
+                title: L("「%@」在 %@ 里装了 %@ 份一模一样的", keep.name, keep.tool.label, copies),
+                reason: movable
                     ? L("内容完全相同，%@ 会把它们都加载，白占清单额度。建议保留%@，其余的删掉。", keep.tool.label, where_(keep))
                     : L("内容完全相同，%@ 会把它们都加载，白占清单额度。建议保留%@，其余的停用。", keep.tool.label, where_(keep)),
                 skillIDs: g.map(\.id), targets: others.map(\.id),
-                action: others.allSatisfy(\.canDelete) ? .delete : .disable, warning: managedWarning(others)))
+                action: movable ? .delete : .disable, warning: managedWarning(others)))
             g.forEach { grouped.insert($0.id) }
         }
         // b. 同一工具里同名不同内容
         let byToolName = Dictionary(grouping: active) { "\($0.tool.rawValue)|\($0.name.lowercased())" }
         for (_, g) in byToolName where g.count > 1 && Set(g.map(\.hash)).count > 1 {
             if g.allSatisfy({ grouped.contains($0.id) }) { continue }
-            let keep = pickKeeper(g)
-            let others = g.filter { $0.id != keep.id }
+            // Codex 把插件里的 Skill 显示成「插件:名字」，不同插件之间不算重名
+            if g[0].tool == .codex, g.allSatisfy({ $0.plugin != nil }), Set(g.map(\.plugin)).count == g.count { continue }
+            let keep = original(pickKeeper(g), in: g)
+            let others = g.filter { $0.realPath != keep.realPath }
             findings.append(Finding(
                 id: "dup-name|" + g.map(\.id).sorted().joined(separator: ","), kind: .duplicate,
-                title: L("「%@」在 %@ 里有 %@ 个不同版本", keep.name, keep.tool.label, g.count),
+                title: L("「%@」在 %@ 里有 %@ 个不同版本", keep.name, keep.tool.label, Set(g.map(\.realPath)).count),
                 reason: L("名字一样但内容不同，AI 可能调到旧版本。建议保留%@（%@），停用其余的。", where_(keep), usageText(keep)),
                 skillIDs: g.map(\.id), targets: others.map(\.id), action: .disable, warning: managedWarning(others)))
             g.forEach { grouped.insert($0.id) }
@@ -204,12 +213,13 @@ public struct HealthCheck {
         for og in overlaps {
             for tool in Tool.scored {
                 let members = active.filter { s in s.tool == tool && (og.members.contains(s.name) || og.members.contains(s.dirName)) }
-                guard members.count > 1 else { continue }
-                let keep = pickKeeper(members)
-                let others = members.filter { $0.id != keep.id }
+                let copies = Set(members.map(\.realPath)).count
+                guard copies > 1 else { continue }
+                let keep = original(pickKeeper(members), in: members)
+                let others = members.filter { $0.realPath != keep.realPath }
                 findings.append(Finding(
                     id: "dup-overlap|\(tool.rawValue)|" + og.title, kind: .duplicate,
-                    title: L("%@（%@，%@ 个）", og.title, tool.label, members.count),
+                    title: L("%@（%@，%@ 个）", og.title, tool.label, copies),
                     reason: og.reason + L(" 建议留「%@」（%@），其余停用。", keep.name, usageText(keep)),
                     skillIDs: members.map(\.id), targets: others.map(\.id), action: .disable, warning: managedWarning(others)))
                 members.forEach { grouped.insert($0.id) }
@@ -255,7 +265,8 @@ public struct HealthCheck {
             let u = use(s)
             let type = intro(s)?.type ?? ""
             let action: SuggestedAction = .disable
-            if u.last90 == 0 && (type == "通用方法型" || type == "外部工具接入型") {
+            // 没统计过次数就不知道谁没用过，不拿这个当理由
+            if hasUsage && u.last90 == 0 && (type == "通用方法型" || type == "外部工具接入型") {
                 let neverText = u.total == 0 ? L("记录里从没调用过。") : L("近 90 天没调用过（历史共 %@ 次）。", u.total)
                 let why = type == "通用方法型"
                     ? L("它主要是教 AI「怎么想、按什么流程做」，AI 越强越用不上。")
@@ -272,10 +283,10 @@ public struct HealthCheck {
             }
         }
 
-        // 插件：只能整个开关，所以按插件判断
+        // 插件：只能整个开关，所以按插件判断（同样要先统计过次数）
         let pluginGroups = Dictionary(grouping: active.filter { $0.source == .plugin && $0.plugin != nil }) { "\($0.tool.rawValue)|\($0.plugin!)" }
-        for (_, g) in pluginGroups {
-            guard g.allSatisfy({ use($0).last90 == 0 }), let first = g.first, let key = first.plugin else { continue }
+        for (_, g) in pluginGroups where hasUsage {
+            guard g.allSatisfy({ $0.canToggle && use($0).last90 == 0 }), let first = g.first, let key = first.plugin else { continue }
             let total = g.reduce(0) { $0 + use($1).total }
             findings.append(Finding(id: "rm-plugin|\(first.tool.rawValue)|\(key)", kind: .removable,
                 title: L("插件「%@」（%@，%@ 个 Skill）", String(key.split(separator: "@").first ?? ""), first.tool.label, g.count),
@@ -287,7 +298,7 @@ public struct HealthCheck {
         }
 
         // ---------- 描述太长 ----------
-        for s in active {
+        for s in active where readsDescription(s) {
             let n = s.description.count
             guard n > Self.longThreshold else { continue }
             let cut = n > Self.claudePerEntryCap && s.tool == .claude
@@ -307,12 +318,13 @@ public struct HealthCheck {
             if u.last90 >= 3 { why.append(L("近 90 天调用 %@ 次", u.last90)) }
             if card?.origin == "自己写的" && card?.type != "私有资产型" { why.append(L("是你自己写的")) }
             guard !why.isEmpty else { continue }
-            let caveat = (u.total == 0 && card?.type == "私有资产型") ? L("（不过记录里从没调用过，确认一下还需不需要）") : ""
+            let caveat = (hasUsage && u.total == 0 && card?.type == "私有资产型") ? L("（不过记录里从没调用过，确认一下还需不需要）") : ""
             findings.append(Finding(id: "keep|\(s.id)", kind: .keep, title: s.name,
                 reason: L("%@。", why.joined(separator: L("、"))) + caveat,
                 skillIDs: [s.id], targets: [], action: .none, warning: nil))
         }
 
+        findings = findings.compactMap { withoutSharedSwitches($0, active: active) }
         let visible = findings.filter { !ignored.contains($0.id) }
         let bs = budgets(active)
         return HealthReport(findings: visible.sorted { $0.title.lowercased() < $1.title.lowercased() }, budgets: bs,
@@ -334,7 +346,7 @@ public struct HealthCheck {
         }
         // 别的工具也在用的那份不能当「多余的」移走
         let all = skills
-        let inUse = { (s: SkillItem) in !s.sharedWith.isEmpty || ToolDiscovery.dependents(of: s, in: all).contains { $0.tool != tool } }
+        let inUse = { (s: SkillItem) in !s.sharedWith.isEmpty || !ToolDiscovery.dependents(of: s, in: all).isEmpty }
         var r = HealthReport(findings: one.basics(inUse: inUse), budgets: [])
         guard tool == .antigravity else { return (r, false) }
         one.ignored = []
@@ -393,7 +405,7 @@ public struct HealthCheck {
     /// 总分按「全部发现」算，不受「忽略」影响：忽略只是不再提示，问题本身还在。
     func score(active: [SkillItem], findings: [Finding], budgets: [BudgetInfo]) -> HealthScore {
         let installed = budgets.filter { b in skills.contains { $0.tool == b.tool } }
-        let lens = active.map { $0.description.count }
+        let lens = active.filter(readsDescription).map { $0.description.count }
         var squeezed = 0
         for b in installed where b.usedChars > b.budgetChars {
             squeezed += listing(active: active, budget: b).filter { !$0.fits }.count
@@ -415,12 +427,16 @@ public struct HealthCheck {
     }
 
     func listing(active: [SkillItem], budget b: BudgetInfo) -> [ListingSlot] {
-        let list = active.filter { $0.tool == b.tool && $0.source != .project }
-            .sorted { (use($0).last90, use($0).total, $1.name) > (use($1).last90, use($1).total, $0.name) }
-        var room = b.budgetChars
+        var list = active.filter { $0.tool == b.tool && $0.source != .project && $0.listed }
+        list = loadedOnce(b.tool, list)
+        // Codex 不看调用次数：自带的在前，其余按名字
+        if b.tool == .codex { list.sort { ($0.source == .system ? 0 : 1, $0.name) < ($1.source == .system ? 0 : 1, $1.name) } }
+        else { list.sort { (use($0).last90, use($0).total, $1.name) > (use($1).last90, use($1).total, $0.name) } }
+        var room = b.budgetChars - listingOverhead(b.tool, list)
         var inside: [ListingSlot] = [], outside: [ListingSlot] = []
         for s in list {
-            let cost = Self.listingCost(s)
+            // Codex 放不下时先缩短描述，连名字和位置都放不下才整条挤掉
+            let cost = listingCost(s, descriptionLimit: b.tool == .codex ? 0 : nil)
             if cost <= room { room -= cost; inside.append(ListingSlot(id: s.id, name: s.name, fits: true)) }
             else { outside.append(ListingSlot(id: s.id, name: s.name, fits: false)) }
         }
@@ -428,7 +444,43 @@ public struct HealthCheck {
     }
 
     /// 一条 skill 在清单里占多少字符
-    static func listingCost(_ s: SkillItem) -> Int { s.name.count + min(s.description.count, claudePerEntryCap) + 4 }
+    /// Claude 按字符，Codex 按 token。descriptionLimit：假设描述改短到这么多字符
+    func listingCost(_ s: SkillItem, descriptionLimit: Int? = nil) -> Int {
+        let limit = descriptionLimit ?? .max
+        guard s.tool == .codex else { return s.name.count + min(s.description.count, limit, Self.claudePerEntryCap) + 4 }
+        guard s.listed else { return 0 }
+        // 真实的一行：「- 插件:名字: 描述 (file: r1/文件夹/SKILL.md)」
+        let plugin = s.plugin.map { String($0.prefix { $0 != "@" }) + ":" } ?? ""
+        let name = s.name.hasPrefix(plugin) ? s.name : plugin + s.name
+        var bytes = name.utf8.count + s.dirName.utf8.count + 25
+        let shown = codex.describes ? min(limit, CodexListing.descriptionCap) : 0
+        if shown > 0, !s.description.isEmpty { bytes += s.description.prefix(shown).utf8.count + 1 }
+        return (bytes + 3) / 4
+    }
+
+    /// 除了每条 Skill，清单里还要占的：Codex 的开头说明，和每个所在文件夹的完整路径
+    func listingOverhead(_ tool: Tool, _ list: [SkillItem]) -> Int {
+        let shown = list.filter(\.listed)
+        guard tool == .codex, !shown.isEmpty else { return 0 }
+        let roots = Set(shown.map { ($0.path as NSString).deletingLastPathComponent })
+        return (CodexListing.headerBytes + roots.reduce(0) { $0 + $1.utf8.count + 13 } + 3) / 4
+    }
+
+    /// 一批 Skill 在清单里一共占多少；short 里的按描述改短到 300 字符算
+    func listingUsed(_ tool: Tool, _ list: [SkillItem], short: Set<String> = []) -> Int {
+        let once = loadedOnce(tool, list)
+        return once.reduce(listingOverhead(tool, once)) { $0 + listingCost($1, descriptionLimit: short.contains($1.id) ? 300 : nil) }
+    }
+
+    /// Codex 里原文件和指向它的快捷方式只加载一次，占用只算一份（留原文件）
+    func loadedOnce(_ tool: Tool, _ list: [SkillItem]) -> [SkillItem] {
+        guard tool == .codex else { return list }
+        var seen = Set(list.filter { !$0.isSymlink }.map(\.realPath))
+        return list.filter { !$0.isSymlink || seen.insert($0.realPath).inserted }
+    }
+
+    /// AI 开对话时会不会读到它的描述；读不到就不谈描述长短
+    func readsDescription(_ s: SkillItem) -> Bool { s.tool != .codex || (codex.describes && s.listed) }
 
     /// 把「可以删」一栏的建议全部照做之后，大概能到多少分
     public func scoreAfterAdoptingRemovable() -> HealthScore {
@@ -445,16 +497,56 @@ public struct HealthCheck {
     func budgets(_ active: [SkillItem]) -> [BudgetInfo] {
         Tool.scored.map { t in
             let list = active.filter { $0.tool == t && $0.source != .project }
-            let used = list.reduce(0) { $0 + Self.listingCost($1) }
+            let used = listingUsed(t, list)
             let note = t == .claude
                 ? L("Claude Code 每次对话只留一小块地方放 Skill 清单；放不下时，调用最少的先被挤掉")
-                : L("Codex 每次对话也只留一小块地方放 Skill 清单（这里按 8,000 字符估算）；放不下时先缩短描述，再整条挤掉")
-            return BudgetInfo(tool: t, usedChars: used, budgetChars: t == .claude ? claudeBudgetChars : codexBudgetChars,
-                              budgetNote: note, activeCount: list.count)
+                : codex.describes
+                    ? L("Codex 会给 AI 看每个 Skill 的名字、位置和描述；放不下时先缩短描述，再整条挤掉")
+                    : L("Codex 只给 AI 看 Skill 的名字和位置，不带描述；放不下的，AI 看不到")
+            return BudgetInfo(tool: t, usedChars: used, budgetChars: budget(t),
+                              budgetNote: note, activeCount: list.count, inTokens: t == .codex)
         }
     }
+    func budget(_ t: Tool) -> Int { t == .claude ? claudeBudgetChars : codex.budgetTokens }
 
     // MARK: - 工具函数
+
+    /// Claude 的开关按文件夹名认：个人和项目（或两个项目）里文件夹同名时，一个开关管好几份。
+    /// 停用建议里去掉会连累别人的；一个都不剩时，重复组只提醒，「可以停用」不再列出。
+    func withoutSharedSwitches(_ f: Finding, active: [SkillItem]) -> Finding? {
+        guard f.action == .disable, !f.targets.isEmpty else { return f }
+        // 云端装的插件本机关不掉，不能建议停用
+        let fixed = Set(active.filter { !$0.canToggle }.map(\.id))
+        if f.targets.contains(where: fixed.contains) {
+            var out = f
+            out.targets = f.targets.filter { !fixed.contains($0) }
+            guard out.targets.isEmpty else { return withoutSharedSwitches(out, active: active) }
+            guard f.kind == .duplicate else { return nil }
+            out.action = .none; out.warning = nil
+            return out
+        }
+        let targets = Set(f.targets)
+        let claude = active.filter { $0.tool == .claude && $0.source != .plugin }
+        let othersFolders = Set(claude.filter { !targets.contains($0.id) }.map(\.dirName))
+        let shared = Set(claude.filter { targets.contains($0.id) && othersFolders.contains($0.dirName) }.map(\.id))
+        guard !shared.isEmpty else { return f }
+        var out = f
+        out.targets = f.targets.filter { !shared.contains($0) }
+        guard out.targets.isEmpty else { return out }
+        guard f.kind == .duplicate else { return nil }
+        out.action = .none
+        out.warning = nil
+        out.reason = L("文件夹同名，Claude Code 的开关分不开，停一个就全停，所以这里不给「停用其余」。打开看看留哪一份。")
+        return out
+    }
+
+    /// 指向这份原文件的快捷方式（含整个目录是快捷方式的）
+    func links(to s: SkillItem) -> [SkillItem] { ToolDiscovery.dependents(of: s, in: everything ?? skills) }
+    func usedByLinks(_ s: SkillItem) -> Bool { !links(to: s).isEmpty }
+    /// 选中的是快捷方式、原文件也在组里时，换成原文件
+    func original(_ s: SkillItem, in g: [SkillItem]) -> SkillItem {
+        g.first { $0.realPath == s.realPath && !$0.isSymlink && !$0.rootLinked } ?? s
+    }
 
     /// 一组里留哪个：用得多 > 外部托管/插件（删了会回来）> 私有资产 > 个人目录
     func pickKeeper(_ g: [SkillItem]) -> SkillItem {
@@ -481,6 +573,7 @@ public struct HealthCheck {
     }
 
     func usageText(_ s: SkillItem) -> String {
+        guard hasUsage else { return L("还没统计调用次数") }
         let u = use(s)
         return u.last90 > 0 ? L("近 90 天调用 %@ 次", u.last90) : (u.total > 0 ? L("历史共调用 %@ 次", u.total) : L("没有调用记录"))
     }

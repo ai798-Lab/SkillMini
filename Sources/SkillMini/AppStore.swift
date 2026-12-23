@@ -64,6 +64,8 @@ final class AppStore: ObservableObject {
     @Published var scanSerial = 0
     /// 全景屏：每个工具里 AI 读清单的顺序（放得下的在前，被挤掉的在后）
     @Published var listings: [Tool: [ListingSlot]] = [:]
+    private var codex = CodexListing()
+    func readsDescription(_ s: SkillItem) -> Bool { s.tool != .codex || (codex.describes && s.listed) }
     @Published var lastScanAt: Date?
     /// 把「可以停用」一栏全部照做之后的预估总分
     @Published var projected = HealthScore()
@@ -147,7 +149,7 @@ final class AppStore: ObservableObject {
                 self.lastScanAt = Date()
                 self.recompute()
                 if animated {
-                    if !s.isEmpty { self.previous = HealthHistory.record(HealthSnapshot(score: self.report.score, skills: s), env: self.env) }
+                    if !s.isEmpty { self.previous = HealthHistory.record(HealthSnapshot(score: self.report.score, skills: s, codexDescribes: self.codex.describes), env: self.env) }
                     self.scanSerial += 1; self.sweep()
                 }
                 if self.refreshAgain { self.refreshAgain = false; self.refresh() }
@@ -251,8 +253,10 @@ final class AppStore: ObservableObject {
     }
 
     func recompute() {
-        let hc = HealthCheck(skills: skills, intros: intros, usage: usage, overlaps: overlaps, ignored: ignored,
-                             claudeBudgetChars: claudeBudget())
+        var hc = HealthCheck(skills: skills, intros: intros, usage: usage, overlaps: overlaps, ignored: ignored,
+                             claudeBudgetChars: claudeBudget(), codex: CodexListing.read(env: env))
+        hc.everything = allItems
+        codex = hc.codex
         report = hc.run()
         projected = hc.scoreAfterAdoptingRemovable()
         listings = Dictionary(uniqueKeysWithValues: Tool.scored.map { ($0, hc.listing(tool: $0)) })
@@ -312,6 +316,9 @@ final class AppStore: ObservableObject {
     func item(_ id: String) -> SkillItem? { byID[id] }
 
     // MARK: - 调用次数
+
+    /// 给界面显示的近 90 天次数；没统计过时是 nil
+    func shownCalls(_ n: Int) -> Int? { usage.isEmpty ? nil : n }
 
     var usageFile: String { env.usageCache }
 

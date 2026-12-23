@@ -101,13 +101,17 @@ public struct SkillItem: Identifiable, Hashable, Sendable {
 
     /// 所在目录不归 Skill Mini 管（例如整个目录是指向别处的快捷方式），只看不动
     public var readOnly = false
+    /// Claude / Codex 的整个 Skill 目录是指向别处的快捷方式：开关照常能用，但移走会动到别处的原文件，所以不给移
+    public var rootLinked = false
+    /// false：Skill 自己声明不让 AI 主动调用（Codex 的 allow_implicit_invocation），不进清单，只能点名用
+    public var listed = true
     /// 除 tool 以外，还有哪些工具也读这个目录（共享目录 ~/.agents/skills）
     public var sharedWith: [Tool] = []
 
     public var isActive: Bool { state == .enabled }
     /// 「我装的」：自己装的、插件里的、项目里的；工具自带和账号同步来的不算
     public var isOwn: Bool { source != .bundled && source != .synced && source != .system }
-    public var canDelete: Bool { !readOnly && (source == .personal || source == .agents) }
+    public var canDelete: Bool { !readOnly && !rootLinked && (source == .personal || source == .agents) }
     /// 只有 Claude Code 和 Codex 有官方开关
     public var canToggle: Bool { !readOnly && tool.isScored && ![.bundled, .synced, .folder].contains(source) }
     /// 插件 skill 只能整个插件一起开关

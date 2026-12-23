@@ -230,6 +230,8 @@ struct HealthDetail: View {
             let n = Set(list.filter { $0.action != .none }.flatMap(\.targets)).count
             if n > 0 {
                 Button(kind == .removable ? L("停用这 %@ 个…", n) : L("处理这 %@ 组…", list.filter { $0.action != .none }.count)) { adopting = kind }.key(.orange)
+            } else if kind == .removable, store.shownScored, store.usage.isEmpty {
+                Button(store.countingUsage ? L("统计中…") : L("重新统计")) { store.recountUsage() }.key(.orange).disabled(store.countingUsage)
             }
         case .tooLong:
             if let s = list.first.flatMap({ store.item($0.skillIDs[0]) }) {
@@ -250,7 +252,9 @@ struct HealthDetail: View {
     var emptyText: String {
         if store.scanning && store.skills.isEmpty { return L("正在扫描…") }
         switch kind {
-        case .removable: return L("没有该停用的，装的都在用。")
+        case .removable: 
+            guard store.shownScored, store.usage.isEmpty else { return L("没有该停用的，装的都在用。") }
+            return store.usageGeneratedAt == nil ? L("还没统计调用次数。") : L("近 90 天没有调用记录")
         case .duplicate: return L("没有发现重复。")
         case .tooLong: return L("所有描述长度都合适。")
         case .keep: return L("还没有需要特别保留的。")
@@ -422,8 +426,8 @@ struct HeroPanel: View {
             let r = store.shown.budgets.map { Double($0.usedChars) / Double(max($0.budgetChars, 1)) }.max() ?? 1
             let pct = Int(((r - 1) * 100).rounded())
             if s.squeezedCount > 0 {
-                marked(r >= 2 ? L("AI 已经看不全你的 Skill：额度超了一倍多，约⟦%@ 个⟧描述被挤掉。", s.squeezedCount)
-                              : L("AI 已经看不全你的 Skill：额度超了 %@%%，约⟦%@ 个⟧描述被挤掉。", pct, s.squeezedCount))
+                marked(r >= 2 ? L("AI 已经看不全你的 Skill：额度超了一倍多，约⟦%@ 个⟧放不下。", s.squeezedCount)
+                              : L("AI 已经看不全你的 Skill：额度超了 %@%%，约⟦%@ 个⟧放不下。", pct, s.squeezedCount))
             } else {
                 plain(r >= 2 ? L("AI 已经看不全你的 Skill：额度超了一倍多。") : L("AI 已经看不全你的 Skill：额度超了 %@%%。", pct))
             }
@@ -505,7 +509,7 @@ struct HeroPanel: View {
         var say: String {
             switch kind {
             case .ok: return L("AI 看得全")
-            case .out: return L("描述被挤掉了，AI 不一定想得起它")
+            case .out: return L("放不下，AI 不一定想得起它")
             case .dup: return L("和别的 Skill 互相重复")
             case .long: return L("描述太长")
             case .off: return L("已停用")
@@ -516,7 +520,7 @@ struct HeroPanel: View {
 
     func lamps(_ tool: Tool) -> [Lamp] {
         let dup = Set(store.shown.of(.duplicate).flatMap(\.skillIDs))
-        let len = Dictionary(store.skills.map { ($0.id, $0.description.count) }, uniquingKeysWith: { a, _ in a })
+        let len = Dictionary(store.skills.map { ($0.id, store.readsDescription($0) ? $0.description.count : 0) }, uniquingKeysWith: { a, _ in a })
         var out: [Lamp] = []
         var cut = false
         for s in store.listings[tool] ?? [] {
@@ -592,7 +596,9 @@ struct HeroPanel: View {
             }
         }
         .lineLimit(1).frame(height: 16)
-        .help(L("%@：启用 %@ 个，清单用了 %@ / 约 %@ 字符（%@%%）。%@。额度是估算值。", b.tool.label, b.activeCount, b.usedChars.formatted(), b.budgetChars.formatted(), pct, b.budgetNote))
+        .help(b.inTokens
+            ? L("%@：启用 %@ 个，清单用了 %@ / 约 %@ token（%@%%）。%@。额度是估算值。", b.tool.label, b.activeCount, b.usedChars.formatted(), b.budgetChars.formatted(), pct, b.budgetNote)
+            : L("%@：启用 %@ 个，清单用了 %@ / 约 %@ 字符（%@%%）。%@。额度是估算值。", b.tool.label, b.activeCount, b.usedChars.formatted(), b.budgetChars.formatted(), pct, b.budgetNote))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L("%@ 清单额度用了 %@%%，%@ 个被挤掉", b.tool.label, pct, out))
     }
@@ -808,7 +814,7 @@ struct FindingRow: View {
                 Text(f.title).font(T.mono(13)).tracking(-0.1).foregroundStyle(T.ink).lineLimit(1).truncationMode(.middle)
                     .frame(width: nameW, alignment: .leading).help(f.title)
                 Text(f.reason).font(T.ui(12)).foregroundStyle(T.ink2).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                Group { if store.shownScored { Readout(value: calls) } else { Color.clear.frame(height: 1) } }.frame(width: 72, alignment: .trailing)
+                Group { if store.shownScored { Readout(value: store.shownCalls(calls)) } else { Color.clear.frame(height: 1) } }.frame(width: 72, alignment: .trailing)
                 Group {
                     if let s = single, s.canToggle {
                         Toggle(L("启用 %@", s.name), isOn: Binding(get: { s.isActive }, set: { _ in store.toggle(s) }))
@@ -849,12 +855,15 @@ struct FindingRow: View {
                     ForEach(members) { s in
                         let keep = !f.targets.contains(s.id)
                         HStack(spacing: 8) {
-                            LED(color: keep ? T.grn : nil)
+                            LED(color: keep && f.action != .none ? T.grn : nil)
                             Text(s.name).font(T.mono(12)).foregroundStyle(T.ink).lineLimit(1)
                             SkillBadges(s: s)
                             Spacer(minLength: 8)
-                            Text(keep ? L("建议保留") : L("建议%@", f.action.label)).font(T.ui(11, .medium)).foregroundStyle(keep ? T.ink : T.ink3)
-                            if s.tool.isScored { Readout(value: store.use(s).last90) }
+                            // 只提醒、不替用户挑的组，不写「建议保留」
+                            if f.action != .none {
+                                Text(keep ? L("建议保留") : L("建议%@", f.action.label)).font(T.ui(11, .medium)).foregroundStyle(keep ? T.ink : T.ink3)
+                            }
+                            if s.tool.isScored { Readout(value: store.shownCalls(store.use(s).last90)) }
                             Button(L("查看详情")) { store.show(s.id) }.key(height: 24)
                         }
                         .padding(.horizontal, 8).frame(height: 36)
@@ -936,7 +945,7 @@ struct AdoptSheet: View {
                                     Text(store.intro(r.skill)?.oneLiner ?? r.skill.description).font(T.ui(12)).foregroundStyle(T.ink2).lineLimit(1)
                                 }
                                 Spacer(minLength: 8)
-                                if r.skill.tool.isScored { Readout(value: store.use(r.skill).last90) }
+                                if r.skill.tool.isScored { Readout(value: store.shownCalls(store.use(r.skill).last90)) }
                                 Chip(r.action.label, r.action == .delete ? .red : .plain)
                             }
                         }

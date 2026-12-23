@@ -11,6 +11,7 @@ public struct Env: Sendable {
     public var claudeProjects: String { home + "/.claude/projects" }
     public var codexSkills: String { home + "/.codex/skills" }
     public var codexConfig: String { home + "/.codex/config.toml" }
+    public var codexModelsCache: String { home + "/.codex/models_cache.json" }
     public var codexPluginCache: String { home + "/.codex/plugins/cache" }
     public var codexSessions: [String] { [home + "/.codex/sessions", home + "/.codex/archived_sessions"] }
     public var agentsSkills: String { home + "/.agents/skills" }

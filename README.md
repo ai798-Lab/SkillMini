@@ -72,7 +72,8 @@ Set `SKILLMINI_DATA_DIR` to the repo folder while developing to see edits to `in
 
 - Claude Code keeps session logs for about 50 days, so "last 90 days" for Claude covers only that window.
 - Codex has no dedicated invocation log; usage is counted from reads of `SKILL.md`, which can run high for plugins that load every turn.
-- Context budget is an estimate (about 8,000 characters for both tools).
+- Context budget is an estimate: about 8,000 characters for Claude Code; 2% of the model's context for Codex, or about 2,000 tokens if the model is unknown.
+- Plugins Codex installed from the cloud are counted and shown, but can only be turned off in Codex itself.
 - Skills that come with Claude desktop accounts (such as `design:` or `anthropic-skills:`) are managed by the account, so they are shown read-only.
 - Intro cards are written in Chinese for now (60 popular public skills). Skills without a card show their own description.
 

@@ -127,7 +127,7 @@ final class ScoreTests: XCTestCase {
         skills = skills.enumerated().map { i, s in
             var s = s; s.description = String(repeating: Character(UnicodeScalar(UInt8(97 + i))), count: 600 + i); return s
         }
-        let hc = HealthCheck(skills: skills, intros: intros, usage: [:], overlaps: [], ignored: [])
+        let hc = HealthCheck(skills: skills, intros: intros, usage: ["busy": SkillUsage(claude: ToolUsage(total: 9, last90: 9), codex: ToolUsage())], overlaps: [], ignored: [])
         let before = hc.run()
         XCTAssertEqual(before.of(.removable).count, 20)
         XCTAssertGreaterThan(before.score.quotaDeduction, 0)

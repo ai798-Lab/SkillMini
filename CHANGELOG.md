@@ -3,6 +3,28 @@
 All notable changes to Skill Mini are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 Skill Mini 每个版本的主要变化都记在这里，版本号遵循语义化版本。
 
+## [0.3.3] - 2026-12-23
+
+### Changed / 变化
+- Codex scores now follow how Codex really builds its skill list: recent versions show the AI only names and locations, and the budget is 2% of your model's context, counted in tokens. Your score may change.
+  Codex 的分数改按它真实的清单规则算：新版只给 AI 看名字和位置，额度是模型上下文的 2%，按 token 计。你的分数可能会变。
+- "Since last time" starts over once, because scores under the old and new rules can't be compared.
+  「和上次比」会重新开始记一次，新旧规则的分数不能直接比。
+- A skill and the shortcuts pointing to it no longer count as duplicates. If you use shortcuts, your score may go up.
+  原文件和指向它的快捷方式不再算重复。用快捷方式的人，分数可能变高。
+
+### Fixed / 修复
+- Turning off a Claude Code skill now works when its folder name differs from its skill name. Before, Skill Mini showed it as off while Claude still loaded it. Those skills will show as on again; turn them off once more.
+  文件夹名和 Skill 名不同的 Claude Code Skill，现在能真正停用。以前 Skill Mini 显示已停用，Claude 却照样加载。这些 Skill 会重新显示为启用，需要再停用一次。
+- When two Claude Code skills share a name, you can now turn off just one of them, as long as their folder names differ.
+  两个同名的 Claude Code Skill，只要文件夹名不同，就能只停用其中一个。
+- Skills are no longer called "never used" before usage has been counted.
+  还没统计过调用次数时，不再说 Skill「没用过」。
+- Before you remove an original that shortcuts point to, Skill Mini tells you how many will stop working. If your whole skills folder is a shortcut, skills in it can only be turned off, not removed.
+  移走原文件前，会告诉你有几个快捷方式会失效。整个 skills 目录是快捷方式时，里面的 Skill 只能停用，不能移走。
+- Plugins that Codex installed from the cloud are now counted. They are view-only here; turn them off in Codex.
+  Codex 从云端装的插件现在会算进来。这些在 Skill Mini 里只能看，要停用请到 Codex 里操作。
+
 ## [0.3.2] - 2026-12-22
 
 ### Added / 新增

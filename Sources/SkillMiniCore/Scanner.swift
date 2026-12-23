@@ -63,7 +63,7 @@ public final class Scanner: @unchecked Sendable {
             }
         }
         // Codex 插件（config.toml 里登记过的）
-        for (key, on) in PluginConfig.codexPlugins(env: env) {
+        for (key, on) in PluginConfig.codexLoadedPlugins(env: env) {
             guard let dir = codexPluginDir(key) else { continue }
             for c in FS.children(dir + "/skills") {
                 if var s = item(dir: dir + "/skills/" + c, tool: .codex, source: .plugin, managed: nil) {
@@ -72,6 +72,17 @@ public final class Scanner: @unchecked Sendable {
                 }
             }
         }
+        // Codex 从云端装的插件：只显示和计数，不给开关
+        for key in PluginConfig.codexRemotePlugins(env: env) {
+            guard let dir = codexPluginDir(key) else { continue }
+            for c in FS.children(dir + "/skills") {
+                if var s = item(dir: dir + "/skills/" + c, tool: .codex, source: .plugin, managed: nil) {
+                    s.plugin = key; s.readOnly = true
+                    out.append(s)
+                }
+            }
+        }
+        for i in out.indices where out[i].tool == .codex { out[i].listed = !Self.namedOnly(out[i].path) }
         // Claude 项目级
         for p in discoverClaudeProjects() {
             let root = p + "/.claude/skills"
@@ -81,16 +92,21 @@ public final class Scanner: @unchecked Sendable {
                 }
             }
         }
+        // 整个目录是快捷方式的：里面看着是普通文件夹，其实是别处的原文件
+        for root in [env.claudeSkills, env.codexSkills, env.agentsSkills] where FS.isSymlink(root) {
+            for i in out.indices where (out[i].path as NSString).deletingLastPathComponent == root { out[i].rootLinked = true }
+        }
         // 官方停用开关
         let overrides = SkillToggles.claudeOverrides(env: env)
         let rules = SkillToggles.codexRules(env: env)
         for i in out.indices where out[i].source != .plugin {
             switch out[i].tool {
             case .claude:
-                if let v = overrides[out[i].name] ?? overrides[out[i].dirName], v == "off" || v == "user-invocable-only" {
-                    out[i].state = .disabled
+                // 只认文件夹名：按 name 写的记录 Claude 不理会，不能显示成已停用
+                if let v = overrides[out[i].dirName] {
                     out[i].overrideValue = v
-                } else if let v = overrides[out[i].name] { out[i].overrideValue = v }
+                    if v == "off" || v == "user-invocable-only" { out[i].state = .disabled }
+                }
             case .codex:
                 if SkillToggles.codexDisabled(rules: rules, skillMd: out[i].path + "/SKILL.md", name: out[i].name) {
                     out[i].state = .disabled
@@ -142,6 +158,12 @@ public final class Scanner: @unchecked Sendable {
                          state: .enabled, plugin: nil, project: nil, managedBy: managed,
                          description: desc, descBytes: desc.utf8.count, skillMdBytes: data.count,
                          hash: Frontmatter.sha16(data))
+    }
+
+    /// Codex 的 agents/openai.yaml 里写了 allow_implicit_invocation: false
+    static func namedOnly(_ dir: String) -> Bool {
+        guard let t = FS.read(dir + "/agents/openai.yaml") else { return false }
+        return t.range(of: #"(?m)^\s*allow_implicit_invocation:\s*false\b"#, options: .regularExpression) != nil
     }
 
     // MARK: - arkcli 等外部工具托管清单

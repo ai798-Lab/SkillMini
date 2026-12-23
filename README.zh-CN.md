@@ -72,7 +72,8 @@ open --env SKILLMINI_HOME=/tmp/skillmini-sandbox "dist/Skill Mini.app"
 
 - Claude Code 的对话记录只保留约 50 天，所以 Claude 的「近 90 天」实际只覆盖这段时间。
 - Codex 没有专门的调用记录，次数按「模型读取 SKILL.md」算；有些插件每轮都会读，次数偏高。
-- 上下文额度是估算值（两边都按约 8,000 字符算）。
+- 上下文额度是估算值：Claude Code 按约 8,000 字符算；Codex 按模型上下文的 2% 算，不知道是哪个模型时按约 2,000 token。
+- Codex 从云端装的插件会计数和显示，但只能在 Codex 里停用。
 - Claude 桌面版账号自带的插件（`design:`、`anthropic-skills:` 这类）由账号管理，在这里只能看。
 - 简介卡目前只有中文，覆盖 60 个常见的公开 skill；没有简介卡的 skill 显示它自带的描述。
 

@@ -21,6 +21,7 @@ mkdir -p "$APP/Contents/Frameworks"
 ditto "$SPARKLE_FW" "$APP/Contents/Frameworks/Sparkle.framework"   # ditto 保留框架里的符号链接
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/SkillMiniData/data" "$APP/Contents/Resources/SkillMiniData/tools"
 cp .build/release/SkillMini "$APP/Contents/MacOS/SkillMini"
+strip -S "$APP/Contents/MacOS/SkillMini"   # 去掉调试信息：里面有编译时的源码路径，会带上电脑用户名
 cp -R intros "$APP/Contents/Resources/SkillMiniData/intros"
 cp data/overlaps.json "$APP/Contents/Resources/SkillMiniData/data/"
 cp tools/usage.py tools/inventory.py "$APP/Contents/Resources/SkillMiniData/tools/"

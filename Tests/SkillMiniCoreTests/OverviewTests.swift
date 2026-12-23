@@ -5,7 +5,9 @@ import XCTest
 final class OverviewTests: XCTestCase {
     func skill(_ name: String, tool: Tool = .claude, desc: String, plugin: String? = nil, source: SkillSource = .personal, dir: String = "a") -> SkillItem {
         let p = "/\(tool.rawValue)/\(dir)/\(name)"
-        return SkillItem(tool: tool, source: plugin == nil ? source : .plugin, name: name, dirName: name, path: p, originalPath: p, realPath: p,
+        // 同名的两份放在不同文件夹里（Claude 按文件夹名分开关）
+        let folder = dir == "a" ? name : name + "-" + dir
+        return SkillItem(tool: tool, source: plugin == nil ? source : .plugin, name: name, dirName: folder, path: p, originalPath: p, realPath: p,
                          isSymlink: false, symlinkBroken: false, state: .enabled, plugin: plugin, project: nil, managedBy: nil,
                          description: desc, descBytes: desc.count, skillMdBytes: desc.count, hash: p)
     }

@@ -12,7 +12,7 @@ extension AppStore {
     /// 一句话说清为什么是这个分（体检页和菜单栏弹层共用）
     var headline: String {
         let s = report.score
-        if s.squeezedCount > 0 { return L("装得太多，AI 看不全：有 %@ 个 Skill 的描述放不下，AI 不一定想得起它们。", s.squeezedCount) }
+        if s.squeezedCount > 0 { return L("装得太多，AI 看不全：有 %@ 个 Skill 放不下，AI 不一定想得起它们。", s.squeezedCount) }
         if s.quotaDeduction > 0 { return L("AI 已经看不全你的 Skill：额度超了 %@%%。", (report.budgets.map(\.percent).max() ?? 100) - 100) }
         if s.duplicateDeduction > 0 { return plain(L("额度够用，但有⟦%@ 组⟧Skill 互相重复，AI 会在它们之间犹豫。", s.duplicateGroups)) }
         if s.longDeduction > 0 { return plain(L("额度够用，但有⟦%@ 个⟧描述太长，每次开对话都要多读一遍。", s.longCount + s.truncatedCount)) }
@@ -355,7 +355,7 @@ private struct ToolScoreCard: View {
                     VStack(spacing: 6) {
                         HStack(spacing: 8) {
                             // 数字优先：标签放不下就整个不写，不留半截字
-                            if !narrow { ViewThatFits(in: .horizontal) { Text(L("描述占的位置")); Text(L("描述占的位置")).font(T.ui(10)); Text(verbatim: "") } }
+                            if !narrow { ViewThatFits(in: .horizontal) { Text(L("清单占的位置")); Text(L("清单占的位置")).font(T.ui(10)); Text(verbatim: "") } }
                             Spacer(minLength: 0)
                             Text(b.inTokens ? L("约 %@ / %@ token", b.usedChars.formatted(), b.budgetChars.formatted())
                                  : L("%@ / %@ 字符", b.usedChars.formatted(), b.budgetChars.formatted())).minimumScaleFactor(0.7).layoutPriority(1)
@@ -422,6 +422,13 @@ private struct ToolScoreCard: View {
 
 // MARK: - 先处理这几个：一行
 
+extension Priority {
+    /// 处理它的好处：能涨分就写涨几分，不然写腾出多少
+    var result: String {
+        gain > 0 ? L("涨 %@ 分", gain) : tool == .codex ? L("腾出约 %@ token", chars.formatted()) : L("腾出 %@ 字符", chars.formatted())
+    }
+}
+
 private struct PriorityRow: View {
     let p: Priority
     let index: Int
@@ -439,14 +446,15 @@ private struct PriorityRow: View {
     var why: String {
         switch p.kind {
         case .idle:
-            let a = L("一共占 %@ 字符。", p.chars.formatted())
+            let a = p.tool == .codex ? L("一共占约 %@ token。", p.chars.formatted()) : L("一共占 %@ 字符。", p.chars.formatted())
             return p.stuck > 0 ? a + Loc.sentenceGap + L("另外 %@ 个在用着的插件里，没法单独停。", p.stuck) : a
-        case .heavy: return L("占了 %@ 字符，90 天只用过 %@ 次", p.chars.formatted(), p.uses)
+        case .heavy: return p.tool == .codex ? L("占了约 %@ token，90 天只用过 %@ 次", p.chars.formatted(), p.uses)
+            : L("占了 %@ 字符，90 天只用过 %@ 次", p.chars.formatted(), p.uses)
         case .duplicate: return (p.finding?.title ?? "") + Loc.sentenceGap + (p.finding?.reason ?? "")
         case .long: return p.finding?.reason ?? ""
         }
     }
-    var result: String { p.gain > 0 ? L("涨 %@ 分", p.gain) : L("腾出 %@ 字符", p.chars.formatted()) }
+    var result: String { p.result }
 
     var body: some View {
         Button(action: action) {
